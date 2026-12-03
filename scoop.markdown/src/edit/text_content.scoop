@@ -11,33 +11,33 @@ public class MarkdownTextContent internal constructor(
     internal val context: MdTextContext,
     internal val origin: MdTextOrigin = MdTextOrigin()
 ) {
-    public val profile: MarkdownProfile get() =
-        when (context) {
+    public val profile: MarkdownProfile
+        get() = when (context) {
             case Inline(val value) -> value.profile
             case Blocks(val value) -> value.syntax.profile
         }
-    public val snapshot: MarkdownSnapshot get() =
-        when (context) {
+    public val snapshot: MarkdownSnapshot
+        get() = when (context) {
             case Inline(val value) -> value.snapshot
             case Blocks(val value) -> value.syntax.snapshot
         }
-    public val sourceRange: MarkdownRange get() =
-        when (context) {
+    public val sourceRange: MarkdownRange
+        get() = when (context) {
             case Inline(val value) -> value.sourceRange
             case Blocks(val value) -> value.syntax.region.range
         }
-    public val text: MarkdownText get() =
-        when (context) {
+    public val text: MarkdownText
+        get() = when (context) {
             case Inline(val value) -> value.text
             case Blocks(val value) -> value.text
         }
-    public val inlineContent: MarkdownInlineContent? get() =
-        when (context) {
+    public val inlineContent: MarkdownInlineContent?
+        get() = when (context) {
             case Inline(val value) -> Some(value)
             case Blocks(val value) -> value.active
         }
-    public val region: ParsedMarkdownRegion? get() =
-        when (context) {
+    public val region: ParsedMarkdownRegion?
+        get() = when (context) {
             case Inline(_) -> None
             case Blocks(val value) -> Some(value.syntax)
         }
@@ -61,6 +61,7 @@ public class MarkdownTextContent internal constructor(
                     after
                 )
             }
+
             case Blocks(val value) -> mdTextReplaceBlocks(this, value, range, text, bias, code)
         }
     }
@@ -94,8 +95,9 @@ public class MarkdownTextEdit internal constructor(
     public fun applyTo(document: MarkdownDocument): MarkdownChange = change.applyTo(document)
 }
 
-public fun MarkdownInlineContent.editableText(): MarkdownTextContent =
-    MarkdownTextContent(MdTextContext.Inline(this))
+public fun MarkdownInlineContent.editableText(): MarkdownTextContent = MarkdownTextContent(
+    MdTextContext.Inline(this)
+)
 
 /** Builds native-independent surrounding text without modifying the source or expanding includes. */
 public fun MarkdownSyntax.textContent(range: MarkdownRange): MarkdownTextContent {
@@ -107,27 +109,30 @@ public fun MarkdownSyntax.textContent(range: MarkdownRange): MarkdownTextContent
     when (inlineContentAt(MarkdownPosition(range.start), MarkdownBias.After)) {
         case Some(val inline) -> {
             val start = inline.text.sourceAt(MarkdownPosition(0L), MarkdownBias.After).byteOffset
-            val end =
-                inline.text.sourceAt(
+            val end = inline
+                .text
+                .sourceAt(
                     MarkdownPosition(inline.text.byteLength),
                     MarkdownBias.Before
-                ).byteOffset
-            if (range.start >= start && range.end <= end)
+                )
+                .byteOffset
+            if ((range.start >= start && range.end <= end) ||
+                (range.isEmpty && inline.isAfterClosingDelimiter(MarkdownPosition(range.start)))
+            )
                 return inline.editableText()
         }
+
         case None -> Unit
     }
     val syntax = this
-    val region =
-        if (syntax is ParsedMarkdownRegion)
-            syntax
-        else
-            if (syntax is ParsedMarkdown)
-                syntax.region(range).parse()
-            else
-                throw IllegalArgumentException(
-                    Some("Text editing requires complete or region syntax")
-                )
+    val region = if (syntax is ParsedMarkdownRegion)
+        syntax
+    else if (syntax is ParsedMarkdown)
+        syntax.region(range).parse()
+    else
+        throw IllegalArgumentException(
+            Some("Text editing requires complete or region syntax")
+        )
     return MarkdownTextContent(MdTextContext.Blocks(MdBlockText(region)))
 }
 
@@ -144,22 +149,21 @@ internal fun mdTextRebind(
     content: MarkdownTextContent,
     snapshot: MarkdownSnapshot
 ): MarkdownTextContent {
-    val context =
-        when (content.context) {
-            case Inline(val value) -> MdTextContext.Inline(mdInlineRebind(value, snapshot))
-            case Blocks(val value) -> {
-                val old = value.syntax.region
-                val region =
-                    MarkdownRegion(
-                        snapshot,
-                        old.range,
-                        old.profile,
-                        old.definitions,
-                        old.definitionBoundary,
-                        old.definitionShift
-                    )
-                MdTextContext.Blocks(MdBlockText(value.syntax.rebind(region), value.activePosition))
-            }
+    val context = when (content.context) {
+        case Inline(val value) -> MdTextContext.Inline(mdInlineRebind(value, snapshot))
+
+        case Blocks(val value) -> {
+            val old = value.syntax.region
+            val region = MarkdownRegion(
+                snapshot,
+                old.range,
+                old.profile,
+                old.definitions,
+                old.definitionBoundary,
+                old.definitionShift
+            )
+            MdTextContext.Blocks(MdBlockText(value.syntax.rebind(region), value.activePosition))
         }
+    }
     return MarkdownTextContent(context, content.origin)
 }

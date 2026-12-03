@@ -9,19 +9,25 @@ internal fun mdRichNativeSelection(
     selection: MarkdownSelection
 ): Utf8Selection {
     val text = content.text
-    val first =
-        when (content.region) {
-            case Some(_) -> content.sourceRange.start
-            case None -> text.sourceAt(MarkdownPosition(0L), MarkdownBias.Before).byteOffset
-        }
-    val last =
-        when (content.region) {
-            case Some(_) -> content.sourceRange.end
-            case None -> text.sourceAt(
-                MarkdownPosition(text.byteLength),
-                MarkdownBias.After
-            ).byteOffset
-        }
+    if (selection.collapsed &&
+        content.inlineContent?.isAfterClosingDelimiter(selection.cursor) ==
+        Some(true)
+    )
+        return Utf8Selection(text.byteLength, text.byteLength)
+    val first = when (content.region) {
+        case Some(_) -> content.sourceRange.start
+        case None -> text.sourceAt(MarkdownPosition(0L), MarkdownBias.Before).byteOffset
+    }
+    val last = when (content.region) {
+        case Some(_) -> content.sourceRange.end
+        case None ->
+            text
+                .sourceAt(
+                    MarkdownPosition(text.byteLength),
+                    MarkdownBias.After
+                )
+                .byteOffset
+    }
     if (selection.range.start < first || selection.range.end > last)
         throw IllegalArgumentException(Some("Rich Markdown selection is outside its text context"))
     return Utf8Selection(
@@ -36,25 +42,13 @@ internal fun mdRichSelection(
 ): MarkdownSelection {
     val text = content.text
     if (selection.anchor == selection.cursor) {
-        val bias =
-            if (selection.cursor == 0L)
-                MarkdownBias.After
-            else
-                MarkdownBias.Before
+        val bias = if (selection.cursor == 0L) MarkdownBias.After else MarkdownBias.Before
         val position = text.sourceAt(MarkdownPosition(selection.cursor), bias)
         return MarkdownSelection(position, position, bias, bias)
     }
     val reversed = selection.anchor > selection.cursor
-    val a =
-        if (reversed)
-            MarkdownBias.Before
-        else
-            MarkdownBias.After
-    val c =
-        if (reversed)
-            MarkdownBias.After
-        else
-            MarkdownBias.Before
+    val a = if (reversed) MarkdownBias.Before else MarkdownBias.After
+    val c = if (reversed) MarkdownBias.After else MarkdownBias.Before
     return MarkdownSelection(
         text.sourceAt(MarkdownPosition(selection.anchor), a),
         text.sourceAt(MarkdownPosition(selection.cursor), c),
@@ -65,21 +59,25 @@ internal fun mdRichSelection(
 
 internal fun mdRichMarked(content: MarkdownTextContent, marked: Utf8Range?): MarkdownRange? =
     when (marked) {
-        case Some(val range) -> Some(
-            MarkdownRange(
-                content.text.sourceAt(MarkdownPosition(range.start), MarkdownBias.After).byteOffset,
-                content.text.sourceAt(MarkdownPosition(range.end), MarkdownBias.Before).byteOffset
+        case Some(val range) ->
+            Some(
+                MarkdownRange(
+                    content
+                        .text
+                        .sourceAt(MarkdownPosition(range.start), MarkdownBias.After)
+                        .byteOffset,
+                    content
+                        .text
+                        .sourceAt(MarkdownPosition(range.end), MarkdownBias.Before)
+                        .byteOffset
+                )
             )
-        )
         case None -> None
     }
 
 private fun mdRichNormalize(text: String, code: Boolean): String {
     val plain = text.replace("\u{0}", "\u{fffd}")
-    return if (code)
-        plain.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
-    else
-        plain
+    return if (code) plain.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ") else plain
 }
 
 /** The document's literal/code normalization is reflected in native preedit endpoints. */
@@ -88,8 +86,7 @@ private fun mdRichInsertedSelection(
     inserted: String,
     selection: Utf8Selection
 ): Utf8Selection {
-    if (raw == inserted)
-        return selection
+    if (raw == inserted) return selection
     val code = mdRichNormalize(raw, false) != inserted
     if (mdRichNormalize(raw, code) != inserted)
         throw IllegalStateException(
@@ -113,11 +110,10 @@ internal fun mdRichReplacedInput(
     val text = content.text.text
     val length = insertedRange.byteLength
     val inserted = text.utf8Slice(Utf8Range(insertedRange.start, insertedRange.end))
-    val relative =
-        Utf8Selection(
-            applied.selection.anchor - range.start,
-            applied.selection.cursor - range.start
-        )
+    val relative = Utf8Selection(
+        applied.selection.anchor - range.start,
+        applied.selection.cursor - range.start
+    )
     val selection = mdRichInsertedSelection(raw, inserted, relative)
     return TextInputState(
         text,
@@ -134,15 +130,16 @@ internal fun mdRichReplacedInput(
     )
 }
 
-internal fun mdRichDelta(change: MarkdownChange): MdInputDelta =
-    MdInputDelta(change.replacements, change.inverseReplacements)
+internal fun mdRichDelta(change: MarkdownChange): MdInputDelta = MdInputDelta(
+    change.replacements,
+    change.inverseReplacements
+)
 
 internal fun mdRichDifference(
     before: MarkdownTextContent,
     after: MarkdownTextContent
 ): MdInputDelta {
-    if (before === after)
-        return MdInputDelta([], [])
+    if (before === after) return MdInputDelta([], [])
     return mdRichDelta(before.edit { restore(after) }.change)
 }
 
@@ -153,8 +150,10 @@ internal class MdRichComposition(
     public override val selection: MarkdownSelection,
     val current: TextInputState,
     val after: MarkdownTextContent
-): MdEditorComposition {
+) : MdEditorComposition {
     public override val marked: MarkdownRange? get() = mdRichMarked(after, current.markedRange)
-    public override fun delta(snapshot: MarkdownSnapshot): MdInputDelta =
-        mdRichDifference(before, after)
+    public override fun delta(snapshot: MarkdownSnapshot): MdInputDelta = mdRichDifference(
+        before,
+        after
+    )
 }

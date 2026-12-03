@@ -6,21 +6,25 @@ internal class MdRichTarget(val content: MarkdownInlineContent, val row: Long, v
 
 internal fun mdRichContains(content: MarkdownTextContent, selection: MarkdownSelection): Boolean {
     when (content.region) {
-        case Some(_) -> return selection.range.start >=
-            content.sourceRange.start &&
-            selection.range.end <=
-            content.sourceRange.end
+        case Some(_) ->
+            return selection.range.start >=
+                content.sourceRange.start &&
+                selection.range.end <=
+                content.sourceRange.end
         case None -> return mdRichContains(content.inlineContent!!, selection)
     }
 }
 
 internal fun mdRichContains(content: MarkdownInlineContent, selection: MarkdownSelection): Boolean {
+    if (selection.collapsed && content.isAfterClosingDelimiter(selection.cursor)) return true
     val first = content.text.sourceAt(MarkdownPosition(0L), MarkdownBias.After).byteOffset
-    val last =
-        content.text.sourceAt(
+    val last = content
+        .text
+        .sourceAt(
             MarkdownPosition(content.text.byteLength),
             MarkdownBias.Before
-        ).byteOffset
+        )
+        .byteOffset
     return selection.range.start >= first && selection.range.end <= last
 }
 
@@ -29,12 +33,10 @@ internal fun mdRichTarget(
     selection: MarkdownSelection,
     allowMarkers: Boolean = false
 ): MdRichTarget? {
-    val content =
-        model.source.inlineContentAt(selection.cursor, selection.cursorBias) ?: return None
-    if (content.sourceRange.isEmpty && model.snapshot.byteLength > 0L)
+    val content = model.source.inlineContentAt(selection.cursor, selection.cursorBias) ?:
         return None
-    if (!mdRichContains(content, selection) && (!allowMarkers || !selection.collapsed))
-        return None
+    if (content.sourceRange.isEmpty && model.snapshot.byteLength > 0L) return None
+    if (!mdRichContains(content, selection) && (!allowMarkers || !selection.collapsed)) return None
     return mdRichLocate(model, content)
 }
 
@@ -42,20 +44,14 @@ internal fun mdRichClamp(
     content: MarkdownInlineContent,
     selection: MarkdownSelection
 ): MarkdownSelection {
-    if (mdRichContains(content, selection) || !selection.collapsed)
-        return selection
+    if (mdRichContains(content, selection) || !selection.collapsed) return selection
     val first = content.text.sourceAt(MarkdownPosition(0L), MarkdownBias.After)
     val before = selection.cursor.byteOffset < first.byteOffset
-    val point =
-        if (before)
-            first
-        else
-            content.text.sourceAt(MarkdownPosition(content.text.byteLength), MarkdownBias.Before)
-    val bias =
-        if (before)
-            MarkdownBias.After
-        else
-            MarkdownBias.Before
+    val point = if (before)
+        first
+    else
+        content.text.sourceAt(MarkdownPosition(content.text.byteLength), MarkdownBias.Before)
+    val bias = if (before) MarkdownBias.After else MarkdownBias.Before
     return MarkdownSelection(point, point, bias, bias)
 }
 
@@ -64,12 +60,11 @@ internal fun mdRichLocate(
     content: MarkdownInlineContent,
     changes: MdRichChanges = MdRichChanges(model.snapshot)
 ): MdRichTarget? {
-    if (
-        model.display.rows.size ==
-            0L ||
-            content.sourceRange.isEmpty &&
-            model.snapshot.byteLength >
-            0L
+    if (model.display.rows.size ==
+        0L ||
+        content.sourceRange.isEmpty &&
+        model.snapshot.byteLength >
+        0L
     )
         return None
     val first = content.text.sourceAt(MarkdownPosition(0L), MarkdownBias.After)
@@ -83,8 +78,7 @@ internal fun mdRichLocate(
         case MdDisplayKind.Table(_, _) -> Unit
         else -> return None
     }
-    if (row.cells.size == 0L)
-        return None
+    if (row.cells.size == 0L) return None
     var cell = 0L
     while (cell + 1L < row.cells.size && row.cells[cell].sourceRange.end < position.byteOffset)
         cell += 1L

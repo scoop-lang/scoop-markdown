@@ -4,17 +4,15 @@ import scoop.graphics.*
 import scoop.graphics.text.*
 
 public class MarkdownPreviewStyle public constructor(
-    public val text: TextStyle =
-        textStyle {
-            fontSize = 16.0;
-            lineHeight = Some(1.5)
-        },
-    public val code: TextStyle =
-        textStyle {
-            families = ["monospace"];
-            fontSize = 14.0;
-            lineHeight = Some(1.5)
-        },
+    public val text: TextStyle = textStyle {
+        fontSize = 16.0;
+        lineHeight = Some(1.5)
+    },
+    public val code: TextStyle = textStyle {
+        families = ["monospace"];
+        fontSize = 14.0;
+        lineHeight = Some(1.5)
+    },
     public val background: Color = Color.White,
     public val codeBackground: Color = Color(0.95, 0.96, 0.97),
     public val tableHeader: Color = Color(0.94, 0.95, 0.97),
@@ -35,47 +33,46 @@ public struct MarkdownPreviewOptions(
     val tabSize: Int = 4,
     val interaction: MarkdownInteractionOptions = MarkdownInteractionOptions(),
     val wrapLongLines: Boolean = false,
-    val wrapProse: Boolean = true
+    val wrapProse: Boolean = true,
+    val typingShortcuts: Boolean = false
 ) {
-    internal fun sameLayout(other: MarkdownPreviewOptions): Boolean =
-        padding ==
-            other.padding &&
-            overscan ==
-            other.overscan &&
-            paragraphSpacing ==
-            other.paragraphSpacing &&
-            indent ==
-            other.indent &&
-            minimumColumnWidth ==
-            other.minimumColumnWidth &&
-            tabSize ==
-            other.tabSize &&
-            wrapLongLines ==
-            other.wrapLongLines &&
-            wrapProse ==
-            other.wrapProse
+    internal fun sameLayout(other: MarkdownPreviewOptions): Boolean = padding ==
+        other.padding &&
+        overscan ==
+        other.overscan &&
+        paragraphSpacing ==
+        other.paragraphSpacing &&
+        indent ==
+        other.indent &&
+        minimumColumnWidth ==
+        other.minimumColumnWidth &&
+        tabSize ==
+        other.tabSize &&
+        wrapLongLines ==
+        other.wrapLongLines &&
+        wrapProse ==
+        other.wrapProse
 
     internal fun check() {
-        if (
-            !padding.isFinite() ||
-                padding <
-                0.0 ||
-                !overscan.isFinite() ||
-                overscan <
-                0.0 ||
-                !paragraphSpacing.isFinite() ||
-                paragraphSpacing <
-                0.0 ||
-                !indent.isFinite() ||
-                indent <=
-                0.0 ||
-                !minimumColumnWidth.isFinite() ||
-                minimumColumnWidth <=
-                12.0 ||
-                tabSize <
-                1 ||
-                tabSize >
-                32
+        if (!padding.isFinite() ||
+            padding <
+            0.0 ||
+            !overscan.isFinite() ||
+            overscan <
+            0.0 ||
+            !paragraphSpacing.isFinite() ||
+            paragraphSpacing <
+            0.0 ||
+            !indent.isFinite() ||
+            indent <=
+            0.0 ||
+            !minimumColumnWidth.isFinite() ||
+            minimumColumnWidth <=
+            12.0 ||
+            tabSize <
+            1 ||
+            tabSize >
+            32
         )
             throw IllegalArgumentException(Some("Invalid Markdown preview options"))
     }

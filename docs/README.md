@@ -6,6 +6,7 @@
 | [编辑组件规范](specs/SCOOP-UI-MARKDOWN-SPEC.md) | 三种模式、输入、布局、导航和扩展展示合同 |
 | [文档库设计](markdown/DESIGN.md) | 核心文档模型与语法、内容处理扩展 |
 | [编辑器设计](ui/markdown/DESIGN.md) | 原位源码、inline／block 展示及大文档交互 |
+| [编辑与文档输出实施计划](FEATURE-PLAN.md) | 保存恢复、快捷输入、链接与图片、正文查找、扩展文字和输出的实施顺序及验收 |
 | [API 导航](API-GUIDE.md) | 按任务查找公开类型与操作 |
 | [原生交互](INTERACTIONS.md) | 菜单、拖放、Touch／Pen、滚动条、回弹和无障碍的示例与验证 |
 | [实施记录](markdown/PROGRESS.md) | 已交付能力、历史验收和边界 |

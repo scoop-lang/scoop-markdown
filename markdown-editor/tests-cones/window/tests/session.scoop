@@ -19,44 +19,49 @@ private class EditorApplicationWindowTests {
         runEditorProbe(true)
     }
     @Test
+    fun typingMarkdownThroughAppKitAndChineseComposition() {
+        runEditorProbe(false, true)
+    }
+    @Test
     fun formattingMenusToolbarAndWrappingFollowTheActivePane() {
         runEditorProbe(false)
     }
 }
 
-private fun runEditorProbe(reuse: Boolean) {
+private fun runEditorProbe(reuse: Boolean, typing: Boolean = false) {
     val directory = createTempDirectory(prefix = "markdown-application-test-")
     try {
         multiThreadExecutor {
             workers = 1;
             blocking { threads = 1 }
-        }.use {
-            workers -> EditorApplication(
-                workers,
-                [],
-                None,
-                Some(directory.resolve(Path.fromString("recent.json")))
-            ).use {
-                documents ->
-                val probe = EditorFeatureProbe(documents, directory, reuse)
-                try {
-                    context(ThemeSource(editorTheme())) {
-                        UiHost(
-                            onRootError = { _, error -> documents.fail(error) },
-                            onApplicationError = { error -> documents.fail(error) }
-                        ) {
-                            host, active, event ->
-                            documents.event(host, active, event)
-                            probe.event(active, event)
-                        }.use { host -> Application().run(host) }
-                    }
-                    documents.rethrowFailure()
-                    assertTrue(probe.finished)
-                } finally {
-                    probe.close()
-                }
-            }
         }
+            .use { workers ->
+                EditorApplication(
+                    workers,
+                    [],
+                    None,
+                    Some(directory.resolve(Path.fromString("recent.json")))
+                )
+                    .use { documents ->
+                        val probe = EditorFeatureProbe(documents, directory, reuse, typing)
+                        try {
+                            context(ThemeSource(editorTheme())) {
+                                UiHost(
+                                    onRootError = { _, error -> documents.fail(error) },
+                                    onApplicationError = { error -> documents.fail(error) }
+                                ) { host, active, event ->
+                                    documents.event(host, active, event)
+                                    probe.event(active, event)
+                                }
+                                    .use { host -> Application().run(host) }
+                            }
+                            documents.rethrowFailure()
+                            assertTrue(probe.finished)
+                        } finally {
+                            probe.close()
+                        }
+                    }
+            }
     } finally {
         directory.deleteRecursively()
     }
@@ -65,8 +70,9 @@ private fun runEditorProbe(reuse: Boolean) {
 internal class EditorFeatureProbe(
     val documents: EditorApplication,
     val directory: Path,
-    val reuse: Boolean
-): Closeable {
+    val reuse: Boolean,
+    val typing: Boolean
+) : Closeable {
     var phase = 0
     var finished = false
     var pending = false
@@ -93,39 +99,45 @@ internal class EditorFeatureProbe(
                 {
                     nativeObserveMarkdownMenus()
                 }
-                window.createDeadline {
-                    fail(
-                        Some(
-                            "Markdown application timeout at " +
-                                phase.toString() +
-                                ", windows=" +
-                                documents.windows.size.toString()
+                window
+                    .createDeadline {
+                        fail(
+                            Some(
+                                "Markdown application timeout at " +
+                                    phase.toString() +
+                                    ", windows=" +
+                                    documents.windows.size.toString()
+                            )
                         )
-                    )
-                }.schedule(MonotonicTimeSource.now() + Duration.seconds(60L))
+                    }
+                    .schedule(MonotonicTimeSource.now() + Duration.seconds(60L))
             }
+
             case AboutToWait -> {
                 if (!pending && ready()) {
                     pending = true
-                    active.proxy().post {
-                        app ->
-                        pending = false
-                        if (ready()) {
-                            if (reuse)
-                                editorReuseStep(this, app)
-                            else
-                                editorFeatureStep(this, app)
+                    active
+                        .proxy()
+                        .post { app ->
+                            pending = false
+                            if (ready()) {
+                                if (typing)
+                                    editorTypingStep(this, app)
+                                else if (reuse)
+                                    editorReuseStep(this, app)
+                                else
+                                    editorFeatureStep(this, app)
+                            }
                         }
-                    }
                 }
             }
+
             else -> Unit
         }
     }
 
     private fun ready(): Boolean {
-        if (finished || documents.windows.size == 0L)
-            return false
+        if (finished || documents.windows.size == 0L) return false
         for (session in documents.windows) {
             val owner = session.root ?: return false
             if (owner.parser.current?.snapshot?.revision != Some(owner.editor.snapshot.revision))
@@ -138,7 +150,7 @@ internal class EditorFeatureProbe(
                     !frames!!.snapshot().required &&
                     frames!!.snapshot().presentations >
                     beforeFrame &&
-                    editorFeatureReady(this)
+                    (typing || editorFeatureReady(this))
             )
     }
 
