@@ -89,3 +89,5 @@ open -n 'target/app/aarch64-apple-darwin/prebuilt/org.scoop.examples.markdown-ed
 
 
 剪贴板图像需要包含 `Clipboard.readPng()` 的 Scoop 窗口库。此次本地验证使用 [Scoop 的配套提交 8df77aacd](https://github.com/scoop-lang/scoop/commit/8df77aacd)，在同一目标 SDK 中构建窗口、surface 和 UI 库后编译应用。
+
+从「文件 → 导出 HTML…」可为当前文稿生成带 UTF-8 声明的独立页面，导出到不同目录会调整图片及链接的相对地址，未命名文稿的新图片会写入导出目录旁的 assets。「编辑 → 格式化文稿」统一列表前缀和结构换行，一次撤销可恢复原文和选区。

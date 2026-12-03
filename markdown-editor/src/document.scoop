@@ -1,6 +1,7 @@
 package scoop.examples.markdown.editor
 
 import scoop.markdown.MarkdownDocument
+import scoop.markdown.MarkdownSnapshot
 import scoop.platform.env.currentDirectory
 import scoop.platform.fs.*
 import scoop.ui.state
@@ -115,6 +116,12 @@ internal class EditorDocument(
         return images
     }
 
+    fun exportDraftImages(directory: Path, snapshot: MarkdownSnapshot): EditorAssetCopies =
+        if (file == None)
+            attachments.relocate(assetBase, directory, snapshot)
+        else
+            EditorAssetCopies()
+
     fun writeDraft() {
         if (!editor.isDirty || draftRoot == None) return
         val snapshot = editor.snapshot
@@ -172,6 +179,8 @@ internal class EditorDocument(
 internal fun editorAbsolutePath(path: Path): Path = currentDirectory()
     .resolve(path)
     .normalizeLexically()
+
+internal fun editorFileUri(path: Path): String = editorFileLocation(path).uri
 
 private fun editorFileLocation(path: Path): EditorFileLocation {
     val absolute = editorAbsolutePath(path)

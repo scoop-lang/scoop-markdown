@@ -8,77 +8,66 @@ import scoop.window.*
 internal fun editorApplicationMenu(
     documents: EditorApplication,
     owner: EditorWindow? = None
-): NativeMenuContent =
-    nativeMenu {
-        submenu(
-            ViewKey.Text("application"),
-            "Scoop Markdown",
-            nativeMenu {
-                item(ViewKey.Text("quit"), "退出 Scoop Markdown", { _ -> documents.quit() }) {
-                    shortcut = Some(editorShortcut("q"))
-                    enabled = !documents.quitting.value
-                }
+): NativeMenuContent = nativeMenu {
+    submenu(
+        ViewKey.Text("application"),
+        "Scoop Markdown",
+        nativeMenu {
+            item(ViewKey.Text("quit"), "退出 Scoop Markdown", { _ -> documents.quit() }) {
+                shortcut = Some(editorShortcut("q"))
+                enabled = !documents.quitting.value
             }
-        )
-        submenu(ViewKey.Text("file"), "文件", editorFileMenu(documents, owner))
-        when (owner) {
-            case Some(val window) -> {
-                submenu(ViewKey.Text("edit"), "编辑", window.editMenu())
-                submenu(ViewKey.Text("view"), "显示", window.viewMenu())
-            }
-            case None -> Unit
         }
-        submenu(
-            ViewKey.Text("windows"),
-            "窗口",
-            nativeMenu {
-                role(ViewKey.Text("minimize"), "最小化", MenuRole.Minimize) {
-                    shortcut = Some(editorShortcut("m"))
-                    enabled =
-                        when (owner) {
-                            case Some(_) -> true;
-                            case None -> false
-                        }
-                }
-                role(ViewKey.Text("zoom"), "缩放", MenuRole.Zoom) {
-                    enabled =
-                        when (owner) {
-                            case Some(_) -> true;
-                            case None -> false
-                        }
-                }
-                val windows = documents.windows
-                if (windows.size > 0L)
-                    separator(ViewKey.Text("documents-separator"))
-                for (session in windows) {
-                    val selected =
-                        when (owner) {
-                            case Some(val window) -> window.session === session
-                            case None -> false
-                        }
-                    item(
-                        ViewKey.Number(session.window.id.value),
-                        (
-                            if (selected)
-                                "✓  "
-                            else
-                                ""
-                        ) +
-                            session.document.name,
-                        { _ -> documents.focus(session) }
-                    ) { enabled = !session.closing && !documents.quitting.value }
+    )
+    submenu(ViewKey.Text("file"), "文件", editorFileMenu(documents, owner))
+    when (owner) {
+        case Some(val window) -> {
+            submenu(ViewKey.Text("edit"), "编辑", window.editMenu())
+            submenu(ViewKey.Text("view"), "显示", window.viewMenu())
+        }
+
+        case None -> Unit
+    }
+    submenu(
+        ViewKey.Text("windows"),
+        "窗口",
+        nativeMenu {
+            role(ViewKey.Text("minimize"), "最小化", MenuRole.Minimize) {
+                shortcut = Some(editorShortcut("m"))
+                enabled = when (owner) {
+                    case Some(_) -> true;
+                    case None -> false
                 }
             }
-        )
-    }
+            role(ViewKey.Text("zoom"), "缩放", MenuRole.Zoom) {
+                enabled = when (owner) {
+                    case Some(_) -> true;
+                    case None -> false
+                }
+            }
+            val windows = documents.windows
+            if (windows.size > 0L) separator(ViewKey.Text("documents-separator"))
+            for (session in windows) {
+                val selected = when (owner) {
+                    case Some(val window) -> window.session === session
+                    case None -> false
+                }
+                item(
+                    ViewKey.Number(session.window.id.value),
+                    (if (selected) "✓  " else "") + session.document.name,
+                    { _ -> documents.focus(session) }
+                ) { enabled = !session.closing && !documents.quitting.value }
+            }
+        }
+    )
+}
 
 private fun editorFileMenu(documents: EditorApplication, owner: EditorWindow?): NativeMenuContent {
-    val ready =
-        owner?.files?.isPending ==
-            Some(false) &&
-            owner?.confirmation?.isPending ==
-            Some(false) &&
-            !documents.quitting.value
+    val ready = owner?.files?.isPending ==
+        Some(false) &&
+        owner?.confirmation?.isPending ==
+        Some(false) &&
+        !documents.quitting.value
     return nativeMenu {
         item(ViewKey.Text("new"), "新建", { _ -> documents.newDocument() }) {
             shortcut = Some(editorShortcut("n"))
@@ -95,7 +84,7 @@ private fun editorFileMenu(documents: EditorApplication, owner: EditorWindow?): 
                 val recent = documents.recent.entries
                 if (recent.size == 0L)
                     item(ViewKey.Text("empty"), "没有最近打开的文件", { _ -> Unit }) { enabled = false }
-                for (index in 0L ..< recent.size) {
+                for (index in 0L..<recent.size) {
                     val path = recent[index]
                     item(
                         ViewKey.Number(index),
@@ -118,12 +107,15 @@ private fun editorFileMenu(documents: EditorApplication, owner: EditorWindow?): 
             shortcut = Some(editorShortcut("s", true))
             enabled = ready
         }
+        item(ViewKey.Text("export-html"), "导出 HTML…", { _ -> owner?.exportHtml() }) {
+            enabled = ready
+        }
         separator(ViewKey.Text("close-separator"))
         item(
             ViewKey.Text("close"),
             "关闭",
-            {
-                _ -> when (owner) {
+            { _ ->
+                when (owner) {
                     case Some(val window) -> documents.requestClose(window.session)
                     case None -> Unit
                 }
@@ -149,6 +141,7 @@ private fun EditorWindow.editMenu(): NativeMenuContent {
         role(ViewKey.Text("select-all"), "全选", MenuRole.SelectAll) {
             shortcut = Some(editorShortcut("a"))
         }
+        item(ViewKey.Text("format-document"), "格式化文稿", { _ -> owner.formatDocument() })
         separator(ViewKey.Text("find-separator"))
         item(ViewKey.Text("find"), "查找…", { _ -> owner.search.show() }) {
             shortcut = Some(editorShortcut("f"))
@@ -175,13 +168,7 @@ private fun EditorWindow.viewMenu(): NativeMenuContent {
             val(mode, key) = entry
             item(
                 ViewKey.Text(key),
-                (
-                    if (owner.view.mode == mode)
-                        "✓  "
-                    else
-                        ""
-                ) +
-                    editorModeName(mode),
+                (if (owner.view.mode == mode) "✓  " else "") + editorModeName(mode),
                 { _ -> owner.setMode(mode) }
             ) { shortcut = Some(editorShortcut(key, alt = true)) }
         }

@@ -242,3 +242,7 @@ val location = navigation.snapshot.lineColumn(position)
 `headings` 保存按源码顺序排列的标题、层级、父索引、唯一 anchor、原始范围和 section 章节范围。包含引用／列表中的标题，排除代码和脚注定义内的标题。锚点按 Unicode 小写和去标点规则产生，重复名称追加数字后缀；本文件 fragment 支持百分号编码，已使用脚注另有 `fn-label`／`fnref-label` 锚点。`headingAt(position)` 二分定位之前最近的标题。
 
 行列参数从零计数；列按 Unicode 标量计算，超过正文末尾时停在行尾，不包含 CR／LF／CRLF。目录生成使用同一组锚点及现有 Markdown 转义，不修改文档。[TOC] 由 `tableOfContentsDirective()` 识别并保留为源码扩展，Editor 默认启用；UI 可以在处理器展开完成后派生目录。完整无界面调用见 [navigation.scoop](examples/source/tests/navigation.scoop)。
+
+`ParsedMarkdown.toHtml` 与 `writeHtmlTo` 生成 HTML 片段，默认转义原始标签。标题锚点与导航一致，脚注带回链。调用方可提供目标 URI 转换器，或显式选择保留原始 HTML。对原始解析或展开结果分别调用即可选择输出。
+
+`parsed.format(MarkdownWriteOptions(...))` 为现有文稿准备一次可撤销的修改，统一列表前缀、结构换行和末尾换行。普通写回保留原始字节。
