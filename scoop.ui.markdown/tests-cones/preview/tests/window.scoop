@@ -22,16 +22,14 @@ private class MarkdownPreviewWindowTests {
     @Test
     fun nativePreviewVirtualizesAndRetainsMatchingGeometryAcrossEditsAndRebinding() {
         val app = Application()
-        val workers =
-            multiThreadExecutor {
-                workers = 1;
-                blocking { threads = 1 }
-            }
+        val workers = multiThreadExecutor {
+            workers = 1;
+            blocking { threads = 1 }
+        }
         val probe = PreviewProbe(workers, app.proxy())
         try {
-            UiHost { host, active, event -> probe.event(host, active, event) }.use {
-                host -> app.run(host)
-            }
+            UiHost { host, active, event -> probe.event(host, active, event) }
+                .use { host -> app.run(host) }
             assertTrue(probe.finished)
             assertTrue(probe.painted)
             assertTrue(probe.discarded)
@@ -50,31 +48,27 @@ private class MarkdownPreviewWindowTests {
     }
 }
 
-internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy): Closeable {
-    val original =
-        "# Title\n\nA **bold** paragraph with [link](one).\n\n" +
-            "Paragraph 中文 content with **emphasis** and mixed English words.\n\n".repeat(25000L)
+internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy) : Closeable {
+    val original = "# Title\n\nA **bold** paragraph with [link](one).\n\n" +
+        "Paragraph 中文 content with **emphasis** and mixed English words.\n\n".repeat(25000L)
     val editor = MarkdownEditorState(MarkdownDocument.fromText(original))
     val other = MarkdownEditorState(MarkdownDocument.fromText("# Other\n\nOther document"))
     val parser = MarkdownParseController(editor, workers, proxy)
     val second = MarkdownParseController(other, workers, proxy)
     val displayed = state(parser)
     val fonts = FontCollection()
-    val style =
-        MarkdownPreviewStyle(
-            text =
-                textStyle {
-                    families = ["Preview Latin", "Preview CJK"];
-                    fontSize = 16.0;
-                    lineHeight = Some(1.5)
-                },
-            code =
-                textStyle {
-                    families = ["Preview Latin", "Preview CJK"];
-                    fontSize = 14.0;
-                    lineHeight = Some(1.5)
-                }
-        )
+    val style = MarkdownPreviewStyle(
+        text = textStyle {
+            families = ["Preview Latin", "Preview CJK"];
+            fontSize = 16.0;
+            lineHeight = Some(1.5)
+        },
+        code = textStyle {
+            families = ["Preview Latin", "Preview CJK"];
+            fontSize = 14.0;
+            lineHeight = Some(1.5)
+        }
+    )
     val options = MarkdownPreviewOptions(padding = 16.0)
     val step = state(0)
     val publicFocus = FocusHandle()
@@ -102,8 +96,8 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
     fun event(host: UiHost, active: ActiveApplication, event: ApplicationEvent) {
         when (event) {
             case Resumed -> {
-                val native =
-                    active.createWindow(
+                val native = active
+                    .createWindow(
                         windowAttributes {
                             title = "Scoop Markdown preview verification";
                             size = LogicalSize(560.0, 360.0)
@@ -114,58 +108,60 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                 native.setWindowLevel(WindowLevel.AlwaysOnTop)
                 native.requestFocus()
                 host.attach(native, { owner -> PreviewRoot(this, owner) })
-                native.createDeadline {
-                    println(
-                        "focused=" +
-                            native.isFocused.toString() +
-                            ", occluded=" +
-                            native.isOccluded.toString() +
-                            ", accepted=" +
-                            accepted.toString() +
-                            ", required=" +
-                            frames!!.snapshot().required.toString()
-                    )
-                    fail(Some("Preview test timeout at " + step.value.toString()))
-                }.schedule(MonotonicTimeSource.now() + Duration.seconds(45L))
+                native
+                    .createDeadline {
+                        println(
+                            "focused=" +
+                                native.isFocused.toString() +
+                                ", occluded=" +
+                                native.isOccluded.toString() +
+                                ", accepted=" +
+                                accepted.toString() +
+                                ", required=" +
+                                frames!!.snapshot().required.toString()
+                        )
+                        fail(Some("Preview test timeout at " + step.value.toString()))
+                    }
+                    .schedule(MonotonicTimeSource.now() + Duration.seconds(45L))
             }
+
             case AboutToWait -> {
-                if (
-                    step.value >=
-                        10 &&
-                        publicFocus.isAttached &&
-                        !publicFocus.hasFocus &&
-                        !publicFocus.isPending
+                if (step.value >=
+                    10 &&
+                    publicFocus.isAttached &&
+                    !publicFocus.hasFocus &&
+                    !publicFocus.isPending
                 )
                     publicFocus.requestFocus()
                 if (!waiting && ready()) {
                     waiting = true
-                    active.proxy().post {
-                        owner ->
-                        waiting = false
-                        if (ready())
-                            advance(owner)
-                    }
+                    active
+                        .proxy()
+                        .post { owner ->
+                            waiting = false
+                            if (ready()) advance(owner)
+                        }
                 }
             }
+
             else -> Unit
         }
     }
 
     private fun ready(): Boolean {
         // This preview exercises direct commands and logical focus, without native key input.
-        if (window!!.isOccluded || frames!!.snapshot().required)
-            return false
+        if (window!!.isOccluded || frames!!.snapshot().required) return false
         if (step.value >= 10) {
             val current = displayed.value.current
             return when (current) {
-                case Some(_) -> publicFocus.hasFocus &&
-                    frames!!.snapshot().presentations >
-                    previousPresentations
+                case Some(_) ->
+                    publicFocus.hasFocus &&
+                        frames!!.snapshot().presentations >
+                        previousPresentations
                 case None -> false
             }
         }
-        if (accepted != step.value || !field!!.focus.handle.hasFocus)
-            return false
+        if (accepted != step.value || !field!!.focus.handle.hasFocus) return false
         return when ((field!!.measurement?.parsed ?: None, parser.current)) {
             case(Some(val shown), Some(val current)) -> shown === current
             else -> false
@@ -199,11 +195,13 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                     )
                 }
             }
+
             case 1 -> {
                 assertTrue(field.measurement!!.reusedLayoutCount > 0L)
                 target = editor.snapshot.positionOfLine(40000L)
                 next { field.reveal(target) }
             }
+
             case 2 -> {
                 assertTrue(field.scroll.offset.y > 10000.0)
                 assertTrue(field.measurement!!.measuredBlockCount < 100L)
@@ -214,6 +212,7 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                 discardNext = true
                 next { window!!.requestSize(LogicalSize(620.0, 360.0)) }
             }
+
             case 3 -> {
                 assertTrue(discarded)
                 beforeY = field.caret(target)!!.y - field.scroll.offset.y
@@ -222,19 +221,23 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                     target = MarkdownPosition(target.byteOffset + 9L)
                 }
             }
+
             case 4 -> {
                 val afterY = field.caret(target)!!.y - field.scroll.offset.y
                 assertTrue(afterY >= beforeY - 2.0 && afterY <= beforeY + 2.0)
                 assertTrue(field.measurement!!.reusedLayoutCount > 0L)
                 next {
-                    editor.document.reset(
-                        "# Preview\n\nA **bold** *italic* ~~strike~~ [link](destination).\n\n" +
-                            "> - [x] checked\n> - item\n\n| left | center | right |\n| :--- | :---: | ---: |\n| A | 中文 | C |\n\n" +
-                            "Image ![logo](image.png) and $x+1$.\n"
-                    )
+                    editor
+                        .document
+                        .reset(
+                            "# Preview\n\nA **bold** *italic* ~~strike~~ [link](destination).\n\n" +
+                                "> - [x] checked\n> - item\n\n| left | center | right |\n| :--- | :---: | ---: |\n| A | 中文 | C |\n\n" +
+                                "Image ![logo](image.png) and $x+1$.\n"
+                        )
                     field.scroll.scrollTo(Point(0.0, 0.0))
                 }
             }
+
             case 5 -> {
                 val text = editor.document.toMarkdown()
                 val at = bytePosition(text, "link")
@@ -249,39 +252,46 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                     field.reveal(target)
                 }
             }
+
             case 6 -> {
                 val rect = field.caret(target, MarkdownBias.Before)!!
                 val hit = field.hitTest(Point(rect.x + 2.0, rect.y + rect.height * 0.5))!!
                 field.activate(hit)
                 assertEquals(Some(target.byteOffset), sourceRange?.start)
                 next {
-                    parser.configure(
-                        MarkdownParseOptions(
-                            MarkdownProfile(extensions = [mdBookDirectives()]),
-                            Some(
-                                MarkdownExpansionOptions(
-                                    "/book/root.md",
-                                    PreviewResolver(),
-                                    [mdBookProcessor()]
+                    parser
+                        .configure(
+                            MarkdownParseOptions(
+                                MarkdownProfile(extensions = [mdBookDirectives()]),
+                                Some(
+                                    MarkdownExpansionOptions(
+                                        "/book/root.md",
+                                        PreviewResolver(),
+                                        [mdBookProcessor()]
+                                    )
                                 )
                             )
                         )
-                    )
                     editor.document.reset("Before\n\n{{#include fragment.md}}\n\nAfter")
                     field.scroll.scrollTo(Point(0.0, 0.0))
                 }
             }
+
             case 7 -> {
                 var found = false
-                for (y in 45 ..< 170) {
+                for (y in 45..<170) {
                     val hit = field.hitTest(Point(40.0, y.toDouble()))
                     when (hit) {
-                        case Some(val value) -> if (value.generated) {
-                            found = true
-                            assertTrue(
-                                value.position.byteOffset >= 8L && value.position.byteOffset <= 32L
-                            )
-                        }
+                        case Some(val value) ->
+                            if (value.generated) {
+                                found = true
+                                assertTrue(
+                                    value.position.byteOffset >=
+                                        8L &&
+                                        value.position.byteOffset <=
+                                        32L
+                                )
+                            }
                         case None -> Unit
                     }
                 }
@@ -300,22 +310,26 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                     field.scroll.scrollTo(Point(0.0, 0.0))
                 }
             }
+
             case 8 -> {
                 assertEquals(100000L, field.measurement!!.blockCount)
                 assertTrue(field.measurement!!.measuredBlockCount < 100L)
                 target = editor.snapshot.positionOfLine(50000L)
                 next { field.reveal(target) }
             }
+
             case 9 -> {
                 assertTrue(field.scroll.offset.y > 10000.0)
                 assertTrue(field.measurement!!.measuredBlockCount < 100L)
                 assertTrue(field.caret(target)!!.y >= field.scroll.offset.y)
                 next()
             }
+
             case 10 -> {
                 assertTrue(field.isClosed)
                 next { displayed.value = second }
             }
+
             case 11 -> {
                 assertEquals(
                     "Other",
@@ -327,6 +341,7 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
                 finished = true
                 active.requestExit()
             }
+
             else -> fail(Some("Unexpected preview test step"))
         }
     }
@@ -341,14 +356,16 @@ internal class PreviewProbe(workers: CoroutineExecutor, proxy: ApplicationProxy)
     }
 }
 
-private class PreviewResolver: MarkdownResourceResolver {
+private class PreviewResolver : MarkdownResourceResolver {
     public override fun resolve(baseUri: String, reference: String): String = "/book/" + reference
     public override fun version(uri: String): String? = Some("1")
-    public override fun read(uri: String): MarkdownResourceData =
-        MarkdownResourceData("# Generated\n\nGenerated **text** from the resource.\n", "1")
+    public override fun read(uri: String): MarkdownResourceData = MarkdownResourceData(
+        "# Generated\n\nGenerated **text** from the resource.\n",
+        "1"
+    )
 }
 
-private class PreviewRoot(val probe: PreviewProbe, scope: ComponentScope): Component(scope) {
+private class PreviewRoot(val probe: PreviewProbe, scope: ComponentScope) : Component(scope) {
     public override fun onMount() {
         probe.scope = Some(scope)
     }
@@ -369,10 +386,10 @@ private class PreviewRoot(val probe: PreviewProbe, scope: ComponentScope): Compo
     }
 }
 
-private class PreviewField(val probe: PreviewProbe, val step: Props<Int>, scope: ComponentScope):
-Element<MarkdownPreviewMeasurement>(scope) {
-    val host =
-        scope.resource {
+private class PreviewField(val probe: PreviewProbe, val step: Props<Int>, scope: ComponentScope) :
+    Element<MarkdownPreviewMeasurement>(scope) {
+    val host = scope
+        .resource {
             MarkdownPreviewHost(scope, probe.parser, probe.style, probe.options, Some(probe.fonts))
         }
     public override fun onMount() {
@@ -382,14 +399,15 @@ Element<MarkdownPreviewMeasurement>(scope) {
         host.focus.handle.requestFocus()
     }
     public override fun update(): UiInvalidation {
-        host.update(
-            probe.parser,
-            probe.style,
-            probe.options,
-            fonts = Some(probe.fonts),
-            onOpenLink = { value -> probe.opened = value },
-            onSource = { range -> probe.sourceRange = Some(range) }
-        )
+        host
+            .update(
+                probe.parser,
+                probe.style,
+                probe.options,
+                fonts = Some(probe.fonts),
+                onOpenLink = { value -> probe.opened = value.destination },
+                onSource = { range -> probe.sourceRange = Some(range) }
+            )
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<
@@ -409,28 +427,30 @@ Element<MarkdownPreviewMeasurement>(scope) {
         val old = host.measurement
         host.scene(context, measured)
         if (!probe.painted && measured.measuredBlockCount > 0L)
-            context.draw {
-                paint -> for (x in 18 ..< 150)
-                    for (y in 18 ..< 70)
-                        if (previewPixel(paint.canvas, x.toDouble(), y.toDouble()) % 256L < 230L)
-                            probe.painted = true
-            }
+            context
+                .draw { paint ->
+                    for (x in 18..<150)
+                        for (y in 18..<70)
+                            if (previewPixel(paint.canvas, x.toDouble(), y.toDouble()) % 256L < 230L
+                            )
+                                probe.painted = true
+                }
         val ticket = step.value
         val discard = probe.discardNext
         if (discard) {
             probe.discardNext = false
             probe.window!!.requestSize(LogicalSize(600.0, 360.0))
         }
-        context.onFrameComplete {
-            completion -> if (completion.submission == FrameSubmission.Accepted)
-                probe.accepted = ticket
-            else
-                if (discard) {
+        context
+            .onFrameComplete { completion ->
+                if (completion.submission == FrameSubmission.Accepted)
+                    probe.accepted = ticket
+                else if (discard) {
                     probe.discarded = true
                     assertSame(old!!, host.measurement!!)
                     scope.requestFrame()
                 }
-        }
+            }
     }
 }
 
@@ -443,12 +463,13 @@ private fun bytePosition(text: String, value: String): Long {
 private fun previewPixel(canvas: Canvas, x: Double, y: Double): Long {
     @Unsafe
     {
-        return canvas.withSkiaCanvas {
-            pointer -> @Unsafe
-            {
-                return@withSkiaCanvas readNativePixel(pointer, x, y)
+        return canvas
+            .withSkiaCanvas { pointer ->
+                @Unsafe
+                {
+                    return@withSkiaCanvas readNativePixel(pointer, x, y)
+                }
             }
-        }
     }
 }
 
@@ -465,9 +486,7 @@ private fun reportPreviewFailure(error: Throwable) {
                     ": " +
                     (error.message ?: "assertion")
             )
-        else
-            if (error is Exception)
-                println(error.message ?: "failure")
+        else if (error is Exception) println(error.message ?: "failure")
         error.printStackTrace()
     }
 }

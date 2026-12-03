@@ -17,26 +17,23 @@ private class PreviewWindow(
     renderers: List<MarkdownImageRenderer>,
     val documentUri: String,
     scope: ComponentScope
-): Component(scope) {
-    private val options =
-        MarkdownPreviewOptions(
-            interaction =
-                MarkdownInteractionOptions(
-                    semantics = SemanticProperties(name = Some("Markdown preview"))
-                )
+) : Component(scope) {
+    private val options = MarkdownPreviewOptions(
+        interaction = MarkdownInteractionOptions(
+            semantics = SemanticProperties(name = Some("Markdown preview"))
         )
-    private val parser =
-        scope.resource { MarkdownParseController(editor, workers, scope.application.proxy()) }
-    private val images =
-        scope.resource { MarkdownImageController(workers, scope.application.proxy(), renderers) }
-    public override fun render(): View =
-        markdownPreview(
-            parser,
-            options = options,
-            onOpenLink = { destination -> println(destination) },
-            images = Some(images),
-            documentUri = documentUri
-        )
+    )
+    private val parser = scope
+        .resource { MarkdownParseController(editor, workers, scope.application.proxy()) }
+    private val images = scope
+        .resource { MarkdownImageController(workers, scope.application.proxy(), renderers) }
+    public override fun render(): View = markdownPreview(
+        parser,
+        options = options,
+        onOpenLink = { destination -> println(destination.destination) },
+        images = Some(images),
+        documentUri = documentUri
+    )
 }
 
 fun main(args: Array<String>) {
@@ -47,34 +44,34 @@ fun main(args: Array<String>) {
         return
     }
     val file = currentDirectory().resolve(Path.fromString(args[1L])).normalizeLexically()
-    val documentUri =
-        url {
-            scheme = Some("file");
-            host("");
-            path(file.toOsString().decodeUtf8())
-        }.toString()
+    val documentUri = url {
+        scheme = Some("file");
+        host("");
+        path(file.toOsString().decodeUtf8())
+    }
+        .toString()
     val editor = MarkdownEditorState(MarkdownDocument.fromText(file.readText()))
     val renderers = ArrayList<MarkdownImageRenderer>()
     renderers.add(MarkdownFileImageRenderer())
-    val workers =
-        multiThreadExecutor {
-            workers = 1;
-            blocking { threads = 1 }
-        }
+    val workers = multiThreadExecutor {
+        workers = 1;
+        blocking { threads = 1 }
+    }
     try {
         var index = 2L
         while (index < args.size) {
             if (args[index] == "--mermaid" && index + 1L < args.size) {
-                renderers.add(
-                    MarkdownMermaidImageRenderer(
-                        command(Path.fromString(args[index + 1L])),
-                        "configured-mmdc"
+                renderers
+                    .add(
+                        MarkdownMermaidImageRenderer(
+                            command(Path.fromString(args[index + 1L])),
+                            "configured-mmdc"
+                        )
                     )
-                )
                 index += 2L
-            } else
-                if (args[index] == "--mathjax" && index + 3L < args.size) {
-                    renderers.add(
+            } else if (args[index] == "--mathjax" && index + 3L < args.size) {
+                renderers
+                    .add(
                         MarkdownMathJaxImageRenderer(
                             command(Path.fromString(args[index + 1L])),
                             Path.fromString(args[index + 2L]),
@@ -82,9 +79,9 @@ fun main(args: Array<String>) {
                             "configured-mathjax-rsvg"
                         )
                     )
-                    index += 4L
-                } else
-                    throw IllegalArgumentException(Some("Invalid preview arguments"))
+                index += 4L
+            } else
+                throw IllegalArgumentException(Some("Invalid preview arguments"))
         }
         runUiApplication(
             "Markdown preview — " + args[1L],

@@ -1,5 +1,7 @@
 # scoop.ui.markdown
 
+预览点击链接或在可编辑富文本中按住主修饰键点击，可从 `MarkdownLinkRequest` 读取该处源文稿 URI。配置 `MarkdownInteractionOptions.importImages` 后，可在可写窗格拖入图片或粘贴截图。
+
 通过 `MarkdownPreviewOptions(typingShortcuts = true)` 启用富文本键入快捷方式。输入段首井号、减号或大于号后按空格，或者手动闭合星号强调和行内代码，即可转换为对应 Markdown。一次撤销可回到触发键之前。
 
 扩展识别由 `scoop.markdown` 提供，`MarkdownParsedDocument.sourceExtensions`／`previewExtensions` 分别保存原始与派生语法的索引。标准图片、代码与自定义语法共用名称、Inline／Block 形态和源码范围；展示用 `MarkdownParseOptions.presenters` 注册 `MarkdownExtensionPresenter`，分别选择 Inline／Block 的原生、源码或图像路径。图像适配按 `MarkdownImageKind.Extension(name)` 接入，配置方法见[图片与扩展图像](IMAGES.md)。扩展源码与普通文字使用同一份文档、选区和历史：富文本光标进入可见扩展时原位展开源码，离开后恢复展示。

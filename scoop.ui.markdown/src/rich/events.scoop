@@ -72,6 +72,15 @@ internal fun mdRichEvent(host: MarkdownRichHost, context: RoutedEventContext, ev
                 host.deferSourceActivation = true
                 host.area.requestFocus(FocusOrigin.Pointer)
                 if (clicks < 2 && !pointer.state.modifiers.shift) {
+                    if (mdFollowLinkModifier(pointer.state.modifiers) && mdIsExternalLink(hit)) {
+                        host.preview.drag = Some(
+                            MdPreviewDrag(MarkdownSelection(hit.position, hit.position))
+                        )
+                        host.preview.pressed = Some(hit)
+                        host.preview.moved = false
+                        context.consume()
+                        return
+                    }
                     when (hit.action) {
                         case Some(MdDisplayAction.Navigate(_)) -> {
                             host.preview.drag = Some(
@@ -114,6 +123,11 @@ internal fun mdRichEvent(host: MarkdownRichHost, context: RoutedEventContext, ev
                             when (value.action) {
                                 case Some(MdDisplayAction.Navigate(_)) ->
                                     host.preview.activate(value)
+
+                                case Some(MdDisplayAction.Link(_)) -> {
+                                    if (mdFollowLinkModifier(pointer.state.modifiers))
+                                        host.preview.activate(value)
+                                }
 
                                 else -> {
                                     if (value.generated)

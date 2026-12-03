@@ -12,23 +12,35 @@ import scoop.ui.style.ThemeSource
 import scoop.ui.markdown.*
 import scoop.window.*
 
+internal enum EditorProbeScenario {
+    Reuse, Formatting, Typing, Attachments, Links
+}
+
 @Test
 private class EditorApplicationWindowTests {
     @Test
+    fun openingRelativeLinksReusesDocumentsAndPositionsChineseAnchors() {
+        runEditorProbe(EditorProbeScenario.Links)
+    }
+    @Test
     fun openingFilesReusesOnlyUnchangedUntitledWindows() {
-        runEditorProbe(true)
+        runEditorProbe(EditorProbeScenario.Reuse)
+    }
+    @Test
+    fun droppingFilesAndPastingASystemImageInsertsSavedAttachments() {
+        runEditorProbe(EditorProbeScenario.Attachments)
     }
     @Test
     fun typingMarkdownThroughAppKitAndChineseComposition() {
-        runEditorProbe(false, true)
+        runEditorProbe(EditorProbeScenario.Typing)
     }
     @Test
     fun formattingMenusToolbarAndWrappingFollowTheActivePane() {
-        runEditorProbe(false)
+        runEditorProbe(EditorProbeScenario.Formatting)
     }
 }
 
-private fun runEditorProbe(reuse: Boolean, typing: Boolean = false) {
+private fun runEditorProbe(scenario: EditorProbeScenario) {
     val directory = createTempDirectory(prefix = "markdown-application-test-")
     try {
         multiThreadExecutor {
@@ -43,7 +55,7 @@ private fun runEditorProbe(reuse: Boolean, typing: Boolean = false) {
                     Some(directory.resolve(Path.fromString("recent.json")))
                 )
                     .use { documents ->
-                        val probe = EditorFeatureProbe(documents, directory, reuse, typing)
+                        val probe = EditorFeatureProbe(documents, directory, scenario)
                         try {
                             context(ThemeSource(editorTheme())) {
                                 UiHost(
@@ -70,9 +82,9 @@ private fun runEditorProbe(reuse: Boolean, typing: Boolean = false) {
 internal class EditorFeatureProbe(
     val documents: EditorApplication,
     val directory: Path,
-    val reuse: Boolean,
-    val typing: Boolean
+    val scenario: EditorProbeScenario
 ) : Closeable {
+    var clipboard: Ptr<Unit>? = None
     var phase = 0
     var finished = false
     var pending = false
@@ -121,12 +133,13 @@ internal class EditorFeatureProbe(
                         .post { app ->
                             pending = false
                             if (ready()) {
-                                if (typing)
-                                    editorTypingStep(this, app)
-                                else if (reuse)
-                                    editorReuseStep(this, app)
-                                else
-                                    editorFeatureStep(this, app)
+                                when (scenario) {
+                                    case Links -> editorLinkStep(this, app)
+                                    case Attachments -> editorAttachmentStep(this, app)
+                                    case Typing -> editorTypingStep(this, app)
+                                    case Reuse -> editorReuseStep(this, app)
+                                    case Formatting -> editorFeatureStep(this, app)
+                                }
                             }
                         }
                 }
@@ -143,14 +156,22 @@ internal class EditorFeatureProbe(
             if (owner.parser.current?.snapshot?.revision != Some(owner.editor.snapshot.revision))
                 return false
         }
-        return reuse ||
+        if (scenario == EditorProbeScenario.Attachments && phase == 2) {
+            @Unsafe {
+                return nativeFileDropResult() != -100
+            }
+        }
+        return scenario ==
+            EditorProbeScenario.Links ||
+            scenario ==
+            EditorProbeScenario.Reuse ||
             (
                 window.isFocused &&
                     !window.isOccluded &&
                     !frames!!.snapshot().required &&
                     frames!!.snapshot().presentations >
                     beforeFrame &&
-                    (typing || editorFeatureReady(this))
+                    (scenario != EditorProbeScenario.Formatting || editorFeatureReady(this))
             )
     }
 
@@ -168,6 +189,10 @@ internal class EditorFeatureProbe(
     public override fun close() {
         @Unsafe
         {
+            when (clipboard) {
+                case Some(val saved) -> restoreNativeClipboard(saved);
+                case None -> Unit
+            }
             nativeCloseMarkdownMenus()
         }
         frames?.close()

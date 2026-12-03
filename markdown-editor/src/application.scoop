@@ -9,6 +9,7 @@ internal class EditorSession(val document: EditorDocument, val window: Window) {
     var ui: UiWindow? = None
     var root: EditorWindow? = None
     var closing = false
+    var pendingAnchor: String? = None
 }
 
 /** Owns document windows; each mounted editor borrows exactly one document. */
@@ -68,6 +69,27 @@ internal class EditorApplication(
                         .pending(draftRoot) { detail -> report("无法读取恢复草稿：" + detail) }
                 } catch (error: Exception) {
                     report("无法读取恢复目录：" + (error.message ?: "读取失败"))
+                }
+            }
+
+            case AboutToWait -> {
+                for (session in sessions) {
+                    val fragment = session.pendingAnchor ?: continue
+                    val window = session.root ?: continue
+                    when (window.parser.status) {
+                        case MarkdownParseState.Ready(_) -> {
+                            session.pendingAnchor = None
+                            if (!window.navigation.goToLink(fragment))
+                                report("找不到文稿锚点 " + fragment, Some(window))
+                        }
+
+                        case MarkdownParseState.Failed(_, _, _) -> {
+                            session.pendingAnchor = None
+                            report("文稿解析失败，无法定位锚点 " + fragment, Some(window))
+                        }
+
+                        else -> Unit
+                    }
                 }
             }
 

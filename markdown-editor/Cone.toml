@@ -28,6 +28,19 @@ when = { os = "windows" }
 path = "platform/linux"
 when = { os = "linux", env = "gnu" }
 
+[native]
+include = [{ sysroot = "include/gtk", when = { os = "linux", env = "gnu" } }]
+
+[[native.sources]]
+path = "platform/darwin/open_web.m"
+when = { os = "darwin" }
+[[native.sources]]
+path = "platform/linux/open_web.c"
+when = { os = "linux", env = "gnu" }
+[[native.sources]]
+path = "platform/windows/open_web.c"
+when = { os = "windows" }
+
 [dependencies]
 "scoop:scoop.graphics" = "0.1.0"
 "scoop:scoop.graphics.text" = "0.1.0"

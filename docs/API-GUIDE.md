@@ -1,5 +1,7 @@
 # Markdown API 导航
 
+链接回调接收 `MarkdownLinkRequest(destination, sourceUri)`。通过 `MarkdownInteractionOptions.importImages` 保存拖入文件或剪贴板 PNG，并返回 `MarkdownImportedImage` 的替代文字与 URI。
+
 桌面文稿保存时会比对最近打开或保存的磁盘版本，并定期为每份已修改文稿写恢复草稿。嵌入富文本编辑器时，设置 `MarkdownPreviewOptions(typingShortcuts = true)` 可启用直接键入的块和行内标记。
 
 桌面应用 `markdown-editor` 可不带文件参数启动；新建、系统打开／保存面板、最近文件、多个文档窗口及未保存确认由应用管理，使用方式见[编辑器说明](../markdown-editor/README.md)。

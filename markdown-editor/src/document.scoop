@@ -4,7 +4,7 @@ import scoop.markdown.MarkdownDocument
 import scoop.platform.env.currentDirectory
 import scoop.platform.fs.*
 import scoop.ui.state
-import scoop.ui.markdown.MarkdownEditorState
+import scoop.ui.markdown.*
 import scoop.url.url
 
 private struct EditorFileLocation(val path: Path, val uri: String)
@@ -18,6 +18,13 @@ internal class EditorDocument(
 ) : Closeable {
     val editor = MarkdownEditorState(MarkdownDocument.fromText(text))
     private var baseline: String? = if (file != None) Some(text) else None
+    private val attachments = EditorAttachments()
+    private val assetBase: Path?
+        get() = when (file) {
+            case Some(val path) -> path.parent;
+            case None -> folder?.directory
+        }
+    private val draftUri = state("")
     private var folder: EditorDraftFolder? = None
     private var draftedRevision: Long? = None
     private val location = state<EditorFileLocation?>(
@@ -27,7 +34,7 @@ internal class EditorDocument(
         }
     )
     val file: Path? get() = location.value?.path
-    val uri: String get() = location.value?.uri ?: ""
+    val uri: String get() = location.value?.uri ?: draftUri.value
     val name: String
         get() {
             val current = file ?: return untitledName
@@ -68,13 +75,21 @@ internal class EditorDocument(
 
             case None -> if (file == Some(next.path)) baseline else editorDiskText(next.path)
         }
-        val changed = editorWriteFile(next.path, source) {
-            val current = editorDiskText(next.path)
-            if (current == expected) None else Some(EditorDiskConflict(next.path, current))
-        }
-        when (changed) {
-            case Some(val conflict) -> return Some(conflict);
-            case None -> Unit
+        val copies = attachments
+            .relocate(assetBase, next.path.parent!!, snapshot)
+        var saved = false
+        try {
+            val changed = editorWriteFile(next.path, source) {
+                val current = editorDiskText(next.path)
+                if (current == expected) None else Some(EditorDiskConflict(next.path, current))
+            }
+            when (changed) {
+                case Some(val conflict) -> return Some(conflict);
+                case None -> Unit
+            }
+            saved = true
+        } finally {
+            if (!saved) copies.rollback()
         }
         baseline = Some(source)
         location.value = Some(next)
@@ -90,6 +105,14 @@ internal class EditorDocument(
         editor.markSaved(editor.snapshot.revision)
         baseline = Some(text)
         discardDraft()
+    }
+
+    fun importImages(request: MarkdownImageImport): Array<MarkdownImportedImage> {
+        val base = (file?.parent ?: None) ?: draftFolder().directory
+        val images = attachments.importImages(base, request)
+        if (file == None)
+            draftUri.value = editorFileLocation(base.resolve(Path.fromString("draft.md"))).uri
+        return images
     }
 
     fun writeDraft() {
@@ -121,6 +144,14 @@ internal class EditorDocument(
         }
         editor.document.reset(draft.text)
         folder = Some(draft.folder)
+        if (asCopy)
+            attachments
+                .relocate(draft.file?.parent ?: None, draft.folder.directory, editor.snapshot)
+        if (file == None)
+            draftUri.value = editorFileLocation(
+                draft.folder.directory.resolve(Path.fromString("draft.md"))
+            )
+                .uri
         draftedRevision = if (asCopy) None else Some(editor.snapshot.revision)
         if (asCopy) writeDraft()
     }
@@ -128,6 +159,7 @@ internal class EditorDocument(
     fun discardDraft() {
         folder?.discard()
         folder = None
+        draftUri.value = ""
         draftedRevision = None
     }
 

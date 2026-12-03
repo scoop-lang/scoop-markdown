@@ -87,10 +87,12 @@ internal class EditorWindow(
         }
     )
     private val sourceInteraction = MarkdownInteractionOptions(
+        importImages = Some { value -> importEditorImages(value) },
         semantics = SemanticProperties(name = Some("Markdown source"))
     )
     private val richInteraction = MarkdownInteractionOptions(
         contextMenuItems = Some { formatContextMenu() },
+        importImages = Some { value -> importEditorImages(value) },
         semantics = SemanticProperties(name = Some("Markdown document"))
     )
     private val editorOptions: MarkdownEditorOptions
@@ -191,7 +193,7 @@ internal class EditorWindow(
                 navigation = Some(navigation),
                 folding = Some(folding),
                 onChanged = { _ -> owner.message.value = "" },
-                onOpenLink = { destination -> owner.message.value = destination }
+                onOpenLink = { link -> owner.perform("无法打开链接") { owner.openLink(link) } }
             )
         ) { key = ViewKey.Text("editor") }
         val documentPane = editorFrame(

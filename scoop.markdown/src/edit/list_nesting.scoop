@@ -32,6 +32,7 @@ public fun MarkdownTransformBuilder.outdentListItem(id: MarkdownNodeId) {
     val parent = parsed.parent(location.list.id)!!
     when (parent.content) {
         case MarkdownContent.ListItem(_) -> Unit
+
         else -> {
             unwrapListItem(id)
             return
@@ -58,31 +59,25 @@ public fun MarkdownTransformBuilder.unwrapListItem(id: MarkdownNodeId) {
     val prefix = mdListPrefix(parsed, item)
     val newline = mdLocalNewline(snapshot, item.range.start)
     val empty = mdEmptyListItem(item)
-    val needsBlank =
-        !empty &&
-            location.index >
-            0L &&
-            !mdListSeparated(snapshot, location.list.children[location.index - 1L], item)
-    for (index in 0L ..< location.source.lines.size) {
+    val needsBlank = !empty &&
+        location.index >
+        0L &&
+        !mdListSeparated(snapshot, location.list.children[location.index - 1L], item)
+    for (index in 0L..<location.source.lines.size) {
         val line = location.source.lines[index]
-        if (index > 0L && mdItemBlankLine(snapshot, line))
-            continue
+        if (index > 0L && mdItemBlankLine(snapshot, line)) continue
         val inPlace = index == 0L && location.index == 0L
         val output = StringBuilder()
         if (inPlace)
             output.append(" ".repeat(line.entryCarry))
         else {
-            if (index == 0L && needsBlank)
-                output.append(prefix).append(newline)
+            if (index == 0L && needsBlank) output.append(prefix).append(newline)
             output.append(prefix)
         }
         output.append(" ".repeat(line.remainder))
         mdListPrefixEdit(
             MarkdownRange(
-                if (inPlace)
-                    line.entry
-                else
-                    line.lineStart,
+                if (inPlace) line.entry else line.lineStart,
                 line.end
             ),
             output.toString()
@@ -95,12 +90,13 @@ public fun MarkdownTransformBuilder.unwrapListItem(id: MarkdownNodeId) {
             val input = mdSourceInput(snapshot, MarkdownRange(marker.end, end))
             replace(MarkdownRange(marker.start, marker.end + input.spaces(0L)), "")
         }
+
         else -> Unit
     }
     if (!empty && location.index + 1L < location.list.children.size) {
         val following = location.list.children[location.index + 1L]
         if (!mdListSeparated(snapshot, item, following)) {
-            val last = snapshot.lineAt(MarkdownPosition(item.range.end - 1L))
+            val last = snapshot.lastLineOf(item.range)
             val at = snapshot.lineRange(last, true).end
             replace(MarkdownRange(at, at), prefix + newline)
         }
