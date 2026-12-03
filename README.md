@@ -1,12 +1,15 @@
 # Scoop Markdown
 
+
+桌面应用支持正文搜索、富文本快捷输入、跨文稿链接、截图与拖图、草稿恢复、格式化及 HTML 导出。新版主窗口把单栏正文居中，将大纲和格式工具按需展开。构建需使用配套窗口库与 UI 组件。[桌面应用与 SDK 构建](markdown-editor/README.md)
+
 用 Scoop 编写的 Markdown 文档库、编辑组件和桌面编辑器。`scoop.markdown` 可以在没有 UI 的程序中解析、处理和生成 Markdown；`scoop.ui.markdown` 提供源码、所见即所得与双栏编辑；`markdown-editor` 是使用这些组件的完整窗口示例。
 
 | 目录 | 内容 |
 | --- | --- |
 | [scoop.markdown](scoop.markdown/README.md) | 源文档、快照、解析、结构事务、生成与语法扩展 |
 | [scoop.ui.markdown](scoop.ui.markdown/README.md) | 三模式编辑、输入法、共享历史、搜索、大纲、折叠与扩展展示 |
-| [markdown-editor](markdown-editor/README.md) | Finder 风格布局的桌面编辑器示例 |
+| [markdown-editor](markdown-editor/README.md) | Typora 风格布局的桌面编辑器示例 |
 | [docs](docs/README.md) | 规范、设计、API 导航与验证记录 |
 | [test-support](test-support/README.md) | 原生窗口测试辅助代码、固定字体及性能语料 |
 

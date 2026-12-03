@@ -23,7 +23,7 @@ dependencies = [
     "scoop:scoop.surface:0.1.0",
     "scoop:scoop.ui.component:0.1.0",
     "scoop:scoop.ui.markdown:0.1.0",
-    "scoop:scoop.ui.style.shadcn:0.1.0",
+    "scoop:scoop.ui.style.macos:0.1.0",
     "scoop:scoop.ui.style:0.1.0",
     "scoop:scoop.ui:0.1.0",
     "scoop:scoop.url:0.1.0",
@@ -289,7 +289,7 @@ kind = "path"
 path = "scoop.ui.markdown"
 
 [[resolutions.nodes]]
-coordinate = "scoop:scoop.ui.style.shadcn:0.1.0"
+coordinate = "scoop:scoop.ui.style.macos:0.1.0"
 kind = "library"
 dependencies = [
     "scoop:scoop.core:0.1.0",
@@ -303,7 +303,7 @@ test-dependencies = []
 
 [resolutions.nodes.source]
 kind = "sysroot"
-name = "scoop.ui.style.shadcn"
+name = "scoop.ui.style.macos"
 
 [[resolutions.nodes]]
 coordinate = "scoop:scoop.ui.style:0.1.0"
@@ -312,6 +312,7 @@ dependencies = [
     "scoop:scoop.core:0.1.0",
     "scoop:scoop.graphics.text:0.1.0",
     "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
     "scoop:scoop.platform:0.1.0",
     "scoop:scoop.std:0.1.0",
     "scoop:scoop.surface:0.1.0",
@@ -394,7 +395,7 @@ dependencies = [
     "scoop:scoop.surface:0.1.0",
     "scoop:scoop.ui.component:0.1.0",
     "scoop:scoop.ui.markdown:0.1.0",
-    "scoop:scoop.ui.style.shadcn:0.1.0",
+    "scoop:scoop.ui.style.macos:0.1.0",
     "scoop:scoop.ui.style:0.1.0",
     "scoop:scoop.ui:0.1.0",
     "scoop:scoop.url:0.1.0",
@@ -670,7 +671,7 @@ kind = "path"
 path = "scoop.ui.markdown"
 
 [[resolutions.nodes]]
-coordinate = "scoop:scoop.ui.style.shadcn:0.1.0"
+coordinate = "scoop:scoop.ui.style.macos:0.1.0"
 kind = "library"
 dependencies = [
     "scoop:scoop.core:0.1.0",
@@ -684,7 +685,7 @@ test-dependencies = []
 
 [resolutions.nodes.source]
 kind = "sysroot"
-name = "scoop.ui.style.shadcn"
+name = "scoop.ui.style.macos"
 
 [[resolutions.nodes]]
 coordinate = "scoop:scoop.ui.style:0.1.0"
@@ -693,6 +694,416 @@ dependencies = [
     "scoop:scoop.core:0.1.0",
     "scoop:scoop.graphics.text:0.1.0",
     "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.ui:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.ui.style"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.ui:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.charset:0.1.0",
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.ui"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.url:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.idna:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.url"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.window:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.window"
+
+[[resolutions]]
+root = "markdown-editor/tests-cones/window"
+purpose = "test"
+target = "aarch64-apple-darwin"
+root-coordinate = "scoop.examples:markdown-application-window:0.1.0"
+
+[[resolutions.nodes]]
+coordinate = "scoop.examples:markdown-application-window:0.1.0"
+kind = "library"
+dependencies = ["scoop:scoop.core:0.1.0"]
+test-dependencies = [
+    "scoop.tests:surface-native:0.1.0",
+    "scoop.tests:window-native:0.1.0",
+    "scoop:scoop.concurrent:0.1.0",
+    "scoop:scoop.graphics.svg:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.icons.lucide:0.1.0",
+    "scoop:scoop.json:0.1.0",
+    "scoop:scoop.markdown:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.test:0.1.0",
+    "scoop:scoop.ui.component:0.1.0",
+    "scoop:scoop.ui.markdown:0.1.0",
+    "scoop:scoop.ui.style.macos:0.1.0",
+    "scoop:scoop.ui.style:0.1.0",
+    "scoop:scoop.ui:0.1.0",
+    "scoop:scoop.url:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+
+[resolutions.nodes.source]
+kind = "path"
+path = "markdown-editor/tests-cones/window"
+
+[[resolutions.nodes]]
+coordinate = "scoop.tests:surface-native:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop.tests:window-native:0.1.0",
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "path"
+path = "test-support/surface-native"
+
+[[resolutions.nodes]]
+coordinate = "scoop.tests:window-native:0.1.0"
+kind = "library"
+dependencies = ["scoop:scoop.core:0.1.0"]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "path"
+path = "test-support/window-native"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.charset:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.charset"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.concurrent:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.concurrent"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.core:0.1.0"
+kind = "library"
+dependencies = []
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.core"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.graphics.svg:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.graphics.svg"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.graphics.text:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.graphics.text"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.graphics:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.graphics"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.icons.lucide:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.svg:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.icons.lucide"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.idna:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.idna"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.json:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.json"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.markdown:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.charset:0.1.0",
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.regex:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.url:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "path"
+path = "scoop.markdown"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.math:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.math"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.platform:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.platform"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.regex:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.std:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.regex"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.std:0.1.0"
+kind = "library"
+dependencies = ["scoop:scoop.core:0.1.0"]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.std"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.surface:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.surface"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.test:0.1.0"
+kind = "library"
+dependencies = ["scoop:scoop.core:0.1.0"]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.test"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.ui.component:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.charset:0.1.0",
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.svg:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.icons.lucide:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.ui.style:0.1.0",
+    "scoop:scoop.ui:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.ui.component"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.ui.markdown:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.json:0.1.0",
+    "scoop:scoop.markdown:0.1.0",
+    "scoop:scoop.math:0.1.0",
+    "scoop:scoop.platform:0.1.0",
+    "scoop:scoop.regex:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.ui.component:0.1.0",
+    "scoop:scoop.ui:0.1.0",
+    "scoop:scoop.url:0.1.0",
+    "scoop:scoop.window:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "path"
+path = "scoop.ui.markdown"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.ui.style.macos:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.std:0.1.0",
+    "scoop:scoop.surface:0.1.0",
+    "scoop:scoop.ui.style:0.1.0",
+]
+test-dependencies = []
+
+[resolutions.nodes.source]
+kind = "sysroot"
+name = "scoop.ui.style.macos"
+
+[[resolutions.nodes]]
+coordinate = "scoop:scoop.ui.style:0.1.0"
+kind = "library"
+dependencies = [
+    "scoop:scoop.core:0.1.0",
+    "scoop:scoop.graphics.text:0.1.0",
+    "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
     "scoop:scoop.platform:0.1.0",
     "scoop:scoop.std:0.1.0",
     "scoop:scoop.surface:0.1.0",
@@ -1506,6 +1917,7 @@ dependencies = [
     "scoop:scoop.core:0.1.0",
     "scoop:scoop.graphics.text:0.1.0",
     "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
     "scoop:scoop.platform:0.1.0",
     "scoop:scoop.std:0.1.0",
     "scoop:scoop.surface:0.1.0",
@@ -1844,6 +2256,7 @@ dependencies = [
     "scoop:scoop.core:0.1.0",
     "scoop:scoop.graphics.text:0.1.0",
     "scoop:scoop.graphics:0.1.0",
+    "scoop:scoop.math:0.1.0",
     "scoop:scoop.platform:0.1.0",
     "scoop:scoop.std:0.1.0",
     "scoop:scoop.surface:0.1.0",

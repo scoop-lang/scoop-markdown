@@ -27,3 +27,5 @@
 | Markdown 源码编辑辅助 | `MarkdownParsedDocument.sourceSyntax` 提供后台派生的 MarkdownSourceHighlights，parsed／snapshot／spans／intersect 使用原始 UTF-8 坐标；独立 Source View／Host.update 可传 syntax，三模式源码栏自动接入，原位代码源码复用当前 sourceHighlights。MarkdownSourceStyle.syntaxTheme 与 codeTheme 分别设置 Markdown／代码颜色。MarkdownSourceOptions.lineNumbers 开启物理行号；autoIndent／autoPairs／autoFences 默认开启，提供缩进、括号配对／包裹／跳过／成对退格与已识别空围栏补全。源码改动及选区一次发布、统一撤销；转义、IME、粘贴、多项批次、显式 Range 和底层 MarkdownSourceInput.apply 保持原样输入。辅助不等待或触发全文解析，旧语法不用于围栏补全或新正文颜色 |
 
 独立导出使用 `parsed.writeHtmlTo(writer, MarkdownHtmlOptions(...))` 或 `parsed.toHtml()`。格式化用 `parsed.format(MarkdownWriteOptions(...))` 准备变更，调用 `change.applyTo(document)` 才发布。桌面应用在文件菜单导出独立 HTML 页面，在编辑菜单格式化当前文稿。
+
+桌面标题栏使用 `scoop.ui.component.commandBar` 放置打开、查找和保存。底部模式控件切换所见即所得、源码和双栏；「显示」菜单控制大纲和格式工具。

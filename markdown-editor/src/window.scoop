@@ -48,7 +48,8 @@ internal class EditorWindow(
         .resource { MarkdownSearchController(view, workers, scope.application.proxy()) }
     internal val navigation = scope.resource { MarkdownNavigationController(view, parser) }
     internal val folding = scope.resource { MarkdownFoldingController(view, parser) }
-    internal val outline = state(true)
+    internal val outline = state(false)
+    internal val formatTools = state(false)
     internal val formatOpen = state(false)
     internal val headingOpen = state(false)
     internal val wordWrap = state(true)
@@ -83,13 +84,13 @@ internal class EditorWindow(
             lineHeight = Some(1.65)
             color = editorInk
         },
-        background = Color(0.992, 0.992, 0.995)
+        background = Color.White
     )
     private val richStyle = MarkdownPreviewStyle(
         text = textStyle {
             families = [".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "sans-serif"]
-            fontSize = 16.0
-            lineHeight = Some(1.65)
+            fontSize = 17.0
+            lineHeight = Some(1.7)
             color = editorInk
         }
     )
@@ -242,12 +243,31 @@ internal class EditorWindow(
                             style { background(Some(Paint(editorChrome))) }
                         }
                     )
-                item(document) {
+                if (owner.formatTools.value && owner.formattingVisible)
+                    item(
+                        editorFrame(owner.formattingControls()) {
+                            padding = Some(Insets(14.0, 3.0, 14.0, 3.0))
+                        }
+                    )
+                item(
+                    editorRow {
+                        justify = MainAlignment.Center
+                        alignment = CrossAlignment.Stretch
+                        item(document) {
+                            grow = 1.0
+                            basis = FlexBasis.Fixed(0.0)
+                            if (owner.view.mode != MarkdownEditorMode.SideBySide) max = Some(820.0)
+                        }
+                    }
+                ) {
                     grow = 1.0;
                     basis = FlexBasis.Fixed(0.0)
                 }
             }
-        ) { key = ViewKey.Text("document") }
+        ) {
+            key = ViewKey.Text("document")
+            style { background(Some(Paint(Color.White))) }
+        }
         val body = editorColumn {
             alignment = CrossAlignment.Stretch
             item(editorDivider())
@@ -256,7 +276,7 @@ internal class EditorWindow(
                     alignment = CrossAlignment.Stretch
                     if (owner.outline.value) {
                         item(owner.sidebar()) {
-                            basis = FlexBasis.Fixed(214.0);
+                            basis = FlexBasis.Fixed(200.0);
                             shrink = 0.0
                         }
                         item(
@@ -284,7 +304,7 @@ internal class EditorWindow(
         val chrome = windowChrome(body) {
             frame = owner.nativeFrame.value
             titleBar = Some(owner.toolbar())
-            titleBarHeight = 54.0
+            titleBarHeight = 40.0
         }
         return nativeWindowMenuBar(
             editorFrame(chrome) { style { background(Some(Paint(editorChrome))) } },

@@ -1,5 +1,6 @@
 package scoop.examples.markdown.editor
 
+import scoop.markdown.*
 import scoop.platform.fs.*
 import scoop.test.*
 import scoop.tests.window.*
@@ -102,6 +103,55 @@ internal fun editorAttachmentStep(p: EditorFeatureProbe, app: ActiveApplication)
                 assertEquals(0, restoreNativeClipboard(p.clipboard!!))
             }
             p.clipboard = None
+            p
+                .next {
+                    val reopen = p.directory.resolve(Path.fromString("reopened.md"))
+                    reopen.writeText(file.readText())
+                    p.documents.open(reopen, Some(p.root))
+                    p.second = p.documents.findFile(reopen)
+                }
+        }
+
+        case 4 ->
+            p
+                .next {
+                    val owner = p.second!!.root!!
+                    val requests = ArrayList<MarkdownImageRequest>()
+                    for (node in owner.parser.current!!.source.nodes()) {
+                        when (node.content) {
+                            case MarkdownContent.Image(val link) ->
+                                requests
+                                    .add(
+                                        MarkdownImageRequest(
+                                            MarkdownImageKind.Resource, link.destination.text, owner
+                                                .document
+                                                .uri, 640.0
+                                        )
+                                    )
+                            else -> Unit
+                        }
+                    }
+                    assertEquals(3L, requests.size)
+                    p.imageRequests = requests.toArray()
+                    p.images = Some(owner.images.bind())
+                    p.images!!.show(p.imageRequests)
+                }
+
+        case 5 -> {
+            for (request in p.imageRequests) {
+                val loaded = p
+                    .images!!
+                    .snapshot(request)
+                    .use { image ->
+                        when (image.status) {
+                            case Ready(_) -> true
+                            case Pending(_) -> false
+                            case Failed(val error, _) -> throw error
+                            case MissingRenderer -> fail(Some("Missing image renderer"))
+                        }
+                    }
+                if (!loaded) return
+            }
             p.finish(app)
         }
 

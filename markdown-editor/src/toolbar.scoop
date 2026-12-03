@@ -2,14 +2,13 @@ package scoop.examples.markdown.editor
 
 import scoop.graphics.*
 import scoop.icons.lucide.panelLeft
-import scoop.icons.lucide.chevronLeft
-import scoop.icons.lucide.chevronRight
 import scoop.icons.lucide.folder
 import scoop.icons.lucide.search as searchIcon
 import scoop.icons.lucide.save as saveIcon
 import scoop.markdown.lineColumn
 import scoop.ui.*
 import scoop.ui.component.*
+import scoop.ui.component.commandBar as editorCommandBar
 import scoop.ui.component.row as editorRow
 import scoop.ui.component.column as editorColumn
 import scoop.ui.component.frame as editorFrame
@@ -47,122 +46,98 @@ private fun EditorWindow.modeControl(): View {
 
 internal fun EditorWindow.toolbar(): View {
     val owner = this
+    val commands = [
+        CommandBarEntry
+            .Action(
+                CommandAction(
+                    ViewKey.Text("open"),
+                    "打开文稿",
+                    { owner.documents.root?.openFile(Some(owner)) },
+                    Some(icon(folder) { size = 16.0 })
+                )
+            ),
+        CommandBarEntry
+            .Action(
+                CommandAction(
+                    ViewKey.Text("find"),
+                    "查找",
+                    { owner.search.show() },
+                    Some(icon(searchIcon) { size = 16.0 })
+                )
+            ),
+        CommandBarEntry
+            .Action(
+                CommandAction(
+                    ViewKey.Text("save"),
+                    "保存",
+                    { owner.save() },
+                    Some(icon(saveIcon) { size = 16.0 })
+                )
+            )
+    ]
     return windowDragRegion(
         editorFrame(
             editorRow {
                 alignment = CrossAlignment.Center
-                spacing = 10.0
+                spacing = 6.0
                 item(
                     editorIconButton(
                         panelLeft,
-                        "显示或隐藏大纲",
+                        "显示或收起大纲",
                         {
-                            owner.outline.value = !owner.outline.value;
+                            owner.outline.value = !owner.outline.value
                             owner.view.requestFocus(owner.view.activePane)
                         },
-                        selected = owner.outline.value
+                        selected = owner.outline.value,
+                        automationId = Some("markdown-outline")
                     )
                 ) { shrink = 0.0 }
-                row {
-                    spacing = 0.0
-                    item(
-                        editorIconButton(
-                            chevronLeft,
-                            "后退",
-                            { owner.navigation.goBack() },
-                            owner.navigation.canGoBack
-                        )
-                    )
-                    item(
-                        editorIconButton(
-                            chevronRight,
-                            "前进",
-                            { owner.navigation.goForward() },
-                            owner.navigation.canGoForward
-                        )
-                    )
-                }
-                item(
-                    editorColumn {
-                        spacing = 1.0
-                        alignment = CrossAlignment.Stretch
-                        label(owner.fileName) {
-                            style {
-                                fontSize = Some(14.0);
-                                weight = Some(600)
-                            }
-                            settings {
-                                maxLines = Some(1L);
-                                ellipsis = "…"
-                            }
-                        }
-                        item(
-                            editorCaption(
-                                if (owner.editor.isDirty)
-                                    "已修改"
-                                else
-                                    "Markdown 文稿"
-                            )
-                        )
-                    }
-                ) {
+                item(editorFrame(editorCaption(owner.fileName, editorInk, 13.0))) {
                     grow = 1.0;
                     basis = FlexBasis.Fixed(0.0)
                 }
-                item(owner.modeControl()) { shrink = 0.0 }
-                item(editorDivider(true)) { shrink = 0.0 }
-                if (owner.formattingVisible)
-                    item(owner.formattingControls()) { shrink = 0.0 }
-                item(editorIconButton(searchIcon, "查找 · ⌘F", { owner.search.show() })) {
-                    shrink = 0.0
-                }
-                item(editorIconButton(saveIcon, "保存 · ⌘S", { owner.save() })) { shrink = 0.0 }
+                item(
+                    editorCommandBar(commands) {
+                        width = Some(116.0)
+                        spacing = 2.0
+                        padding = Insets.all(0.0)
+                        semantics = ComponentSemantics(name = Some("文稿操作"))
+                    }
+                ) { shrink = 0.0 }
                 item(owner.moreMenu()) { shrink = 0.0 }
             }
-        ) { padding = Some(Insets(12.0, 0.0, 14.0, 0.0)) }
+        ) { padding = Some(Insets(10.0, 0.0, 10.0, 0.0)) }
     )
 }
 
 internal fun EditorWindow.statusBar(): View {
     val owner = this
-    val current = editor.snapshot.lineColumn(editor.selection.cursor)
+    val position = editor.snapshot.lineColumn(editor.selection.cursor)
     return editorFrame(
         editorRow {
             alignment = CrossAlignment.Center
             spacing = 12.0
-            icon(folder) {
-                size = 13.0;
-                color = Some(editorMuted);
-                strokeWidth = 1.6
-            }
-            item(editorCaption(owner.displayPath)) {
+            item(owner.modeControl()) { shrink = 0.0 }
+            item(editorCaption(owner.message.value)) {
                 grow = 1.0;
                 basis = FlexBasis.Fixed(0.0)
             }
-            if (owner.message.value != "")
-                item(editorCaption(owner.message.value)) { max = Some(220.0) }
             item(
                 editorCaption(
-                    if (owner.editor.isDirty || owner.document.file == None)
-                        "未保存"
-                    else
-                        "已保存",
-                    if (owner.editor.isDirty)
-                        editorAccent
-                    else
-                        editorMuted
+                    if (owner.editor.isDirty || owner.document.file == None) "未保存" else "已保存"
                 )
             )
             item(
                 editorCaption(
-                    (current.line + 1L).toString() + " 行，" + (current.column + 1L).toString() + " 列"
+                    (position.line + 1L).toString() +
+                        " 行，" +
+                        (position.column + 1L).toString() +
+                        " 列"
                 )
             )
-            item(editorCaption(owner.editor.snapshot.byteLength.toString() + " 字节"))
-            item(editorCaption("UTF-8"))
         }
     ) {
-        height = Some(28.0);
-        padding = Some(Insets(14.0, 0.0, 16.0, 0.0))
+        height = Some(33.0);
+        padding = Some(Insets(10.0, 0.0, 16.0, 0.0))
     }
 }

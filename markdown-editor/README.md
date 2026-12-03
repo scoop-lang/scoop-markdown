@@ -6,7 +6,7 @@
 
 保存前会检查磁盘内容是否被其他程序修改或删除。冲突时可重新载入、另存、确认覆盖或取消。已修改的文稿在应用数据目录定期写入恢复草稿，重新启动时可选择恢复或丢弃。富文本和双栏右侧支持键入标题、列表、引用、粗体、斜体和行内代码标记。
 
-本应用不带参数启动时新建空白文档，也可以在命令行提供一个已有文件，默认进入所见即所得模式。窗口参考 Finder 的布局：保留系统窗口按钮，紧凑顶部工具栏显示文件名、导航、模式分段控件、格式菜单、查找、保存和更多操作；浅灰侧栏展示当前文稿与虚拟大纲，底部状态栏显示路径、保存状态、行列位置和文件大小。空文稿的大纲区有提示。原生菜单提供文件、编辑、显示和窗口操作；工具栏图标有悬浮说明。
+无参数启动会新建空白文稿，也可在命令行传入已有文件。主窗口默认进入所见即所得模式，正文居中，单栏最多宽 820 个逻辑像素，双栏填满可用空间。标题栏提供大纲、打开、查找、保存和更多操作，底部可以切换模式并查看保存状态和光标位置。显示菜单或更多菜单可展开格式工具。大纲默认收起，展开后可点击标题跳转。
 
 源码、所见即所得和双栏模式支持右侧只读、源码锚点滚动同步、可调栏宽、共享撤销／重做，以及保存按钮／Cmd-S。保存接受当前组合后写出同一份源码快照；纯模式切换和预览不重排 Markdown。Cmd-Alt-1／2／3 切换模式；更多菜单集中撤销／重做、替换、行列定位、折叠和双栏设置。查找栏只在使用时出现，行列定位使用小型对话框。
 
@@ -31,7 +31,7 @@
 
 源码栏显示物理行号及 Markdown 标记高亮，代码 token 沿用语言高亮。Enter 保留空格／Tab 缩进；在已识别、尚无正文的未闭合围栏首行末尾补出结束围栏。输入括号可包裹选区或自动配对，键入自动补出的右括号会越过它，空配对可一次退格删除。辅助操作可撤销；粘贴和输入法组合保持原文。宿主通过 MarkdownSourceOptions 分别控制 lineNumbers、autoIndent、autoPairs、autoFences。
 
-所见即所得模式，以及双栏模式中所见即所得窗格活动时，顶部工具栏显示标题级别下拉、粗体、斜体、删除线、行内代码按钮和 Aa 更多格式菜单；活动窗格切到源码时隐藏这些控件。标题下拉包含正文与 1—6 级标题，并显示当前级别。右键原生菜单也包含文字格式、嵌套的“标题”子菜单、引用、列表和代码块。对应文字格式快捷键为 Cmd-B、Cmd-I、Cmd-Shift-X、Cmd-E。格式操作支持跨块选区；无选区时控制后续键入，不产生空标记。菜单显示混合状态，只读时禁用修改。链接／图片打开文字／替代文字、地址和标题面板，可插入、修改或移除当前目标；取消不改变文档。图片 URI 相对当前文件解析，编辑器沿用本地图片适配展示，文件保存／上传由宿主应用提供。
+打开「显示格式工具」后，所见即所得模式及双栏右侧编辑时显示标题级别下拉、粗体、斜体、删除线、行内代码按钮和 Aa 更多格式菜单；活动窗格切到源码时隐藏这些控件。标题下拉包含正文与 1—6 级标题，并显示当前级别。右键原生菜单也包含文字格式、嵌套的“标题”子菜单、引用、列表和代码块。对应文字格式快捷键为 Cmd-B、Cmd-I、Cmd-Shift-X、Cmd-E。格式操作支持跨块选区；无选区时控制后续键入，不产生空标记。菜单显示混合状态，只读时禁用修改。链接／图片打开文字／替代文字、地址和标题面板，可插入、修改或移除当前目标；取消不改变文档。图片 URI 相对当前文件解析，编辑器沿用本地图片适配展示，文件保存／上传由宿主应用提供。
 
 Cmd-V 在富文本栏优先使用剪贴板 Markdown，其次把 HTML 转成 Markdown，最后按普通文字插入；段落、文字格式、链接、列表和普通表格可转换，无法表示的结构保留原 HTML。一次粘贴可独立撤销，组合文字先提交。源码栏默认原样粘贴 Markdown／普通文本；应用菜单可通过 viewState.executeClipboard(MarkdownClipboardCommand.PasteHtml) 显式导入 HTML。此示例沿用默认快捷键，没有额外的粘贴菜单。
 
@@ -39,19 +39,36 @@ Aa 菜单中的段落与标题、列表、表格子菜单可转换标题／段�
 
 顶部查找按钮、更多菜单中的替换，或 Cmd-F／Cmd-Alt-F 打开原生全文查找栏，提供大小写、整词和正则选项。查询字段 Enter／Shift-Enter、Cmd-G／Cmd-Shift-G 前后跳转；Escape 在组合结束后返回编辑区域。Replace 修改当前匹配，Replace all 一次修改所有匹配并共用文档撤销；只读栏禁用替换。正则替换支持 `$1`、`${name}`、`$$`。搜索包含原始 Markdown 的标记和目标 URI，不展开外部 include；高亮与滚动使用同一源码映射。
 
+以下命令中的 `SCOOP_EDITOR_SDK` 指向已安装的配套 SDK 根目录，包含 `bin/` 和 `lib/`。本机验证构建位于 `target/editor-sdk`。如果现有工具链早于窗口库的图像接口，可在 macOS arm64 上从配套源码构建所需库。先将 `SCOOP_BASE_SDK` 设为已安装的同目标开发 SDK，`SCOOP_SOURCE` 设为配套的 Scoop 源码检出目录。[Scoop 配套提交](https://github.com/scoop-lang/scoop/commit/8df77aacd)
+
 ```sh
-~/.scoop/bin/scoop --sysroot ~/.scoop run markdown-editor --release
-~/.scoop/bin/scoop --sysroot ~/.scoop run markdown-editor --release -- /absolute/path/document.md
+export SCOOP_EDITOR_SDK="$PWD/target/editor-sdk"
+mkdir -p "$SCOOP_EDITOR_SDK" target/editor-sdk-build
+cp -cR "$SCOOP_BASE_SDK/." "$SCOOP_EDITOR_SDK/"
+(
+set -e
+for lib in scoop.window scoop.surface scoop.ui scoop.ui.style scoop.ui.style.shadcn scoop.ui.style.macos scoop.ui.component scoop.icons.lucide; do
+  "$SCOOP_EDITOR_SDK/bin/scoop" build "$SCOOP_SOURCE/sysroot/src/$lib" \
+    --sysroot "$SCOOP_EDITOR_SDK" --release --target aarch64-apple-darwin \
+    --target-dir "$PWD/target/editor-sdk-build/$lib" --lockfile "$PWD/target/editor-sdk-build/$lib.lock" \
+    -o "$SCOOP_EDITOR_SDK/lib/aarch64-apple-darwin/$lib.slib"
+done
+)
+```
+
+```sh
+~/.scoop/bin/scoop --sysroot "$SCOOP_EDITOR_SDK" run markdown-editor --release
+~/.scoop/bin/scoop --sysroot "$SCOOP_EDITOR_SDK" run markdown-editor --release -- /absolute/path/document.md
 ```
 
 可选参数与预览示例相同：`--mermaid /path/to/mmdc`；`--mathjax /path/to/node /path/to/@mathjax/src /path/to/rsvg-convert`。工具由用户预先配置；Mermaid 以扩展图像块显示，源码围栏保留。普通本地 PNG／JPEG 使用文件 URI 解析。
 
 “显示”菜单及更多菜单提供“自动换行”，默认开启。开启时源码、普通段落、标题、列表、引用、长代码行和宽表格按窗格宽度折行，不显示横向滚动条；关闭后普通文字和代码按自然宽度排版，超宽内容及表格可以横向滚动。段落边界和 Markdown 硬换行保留。设置同时作用于双栏及右侧只读预览，只改变显示，不改写 Markdown 或产生撤销记录。内容纵向溢出时显示可拖动的滚动条，点击轨道可翻页。正文区域显示系统 I 型鼠标光标，滚动条及正文外恢复缺省光标。
 
-`Cone.toml` 已通过 `[bundle].config` 引用 `Bundle.toml`，其中包含应用标识、显示名称、版本、描述、项目地址、图标、双许可文件和发布者。图标源文件为 `packaging/icon.svg`，修改后用 `rsvg-convert -w 1024 -h 1024 markdown-editor/packaging/icon.svg -o markdown-editor/packaging/icon.png` 更新供各平台打包使用的 PNG。以下命令从仓库根运行，自动构建 release 程序并生成 macOS app；示例目标为 Apple Silicon：
+`Cone.toml` 已通过 `[tool.bundle].config` 引用 `Bundle.toml`，其中包含应用标识、显示名称、版本、描述、项目地址、图标、双许可文件和发布者。图标源文件为 `packaging/icon.svg`，修改后用 `rsvg-convert -w 1024 -h 1024 markdown-editor/packaging/icon.svg -o markdown-editor/packaging/icon.png` 更新供各平台打包使用的 PNG。以下命令从仓库根运行，自动构建 release 程序并生成 macOS app；示例目标为 Apple Silicon：
 
 ```sh
-~/.scoop/bin/scoop --sysroot ~/.scoop bundle markdown-editor --format app --output-dir target/app
+~/.scoop/bin/scoop --sysroot "$SCOOP_EDITOR_SDK" bundle markdown-editor --format app --output-dir target/app
 open -n 'target/app/aarch64-apple-darwin/release/org.scoop.examples.markdown-editor/app/Scoop Markdown Editor.app' \
   --args /absolute/path/document.md
 ```
@@ -59,8 +76,8 @@ open -n 'target/app/aarch64-apple-darwin/release/org.scoop.examples.markdown-edi
 也可以打包已有的可执行文件：
 
 ```sh
-~/.scoop/bin/scoop --sysroot ~/.scoop build markdown-editor --release
-~/.scoop/bin/scoop --sysroot ~/.scoop bundle \
+~/.scoop/bin/scoop --sysroot "$SCOOP_EDITOR_SDK" build markdown-editor --release
+~/.scoop/bin/scoop --sysroot "$SCOOP_EDITOR_SDK" bundle \
   --executable target/aarch64-apple-darwin/release/scoop.examples/markdown-editor/markdown-editor \
   --target aarch64-apple-darwin \
   --config markdown-editor/Bundle.toml \
