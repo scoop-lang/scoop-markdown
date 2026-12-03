@@ -1,6 +1,7 @@
 package scoop.ui.markdown
 
 import scoop.markdown.*
+import scoop.graphics.Color
 
 internal struct MdDisplayFlags(
     val strong: Boolean = false,
@@ -8,7 +9,9 @@ internal struct MdDisplayFlags(
     val strike: Boolean = false,
     val code: Boolean = false,
     val link: Boolean = false,
-    val syntax: MarkdownCodeKind? = None
+    val syntax: MarkdownCodeKind? = None,
+    val foreground: Color? = None,
+    val background: Color? = None
 )
 
 internal enum MdDisplayAction {
@@ -51,28 +54,19 @@ internal class MdDisplayText(
             else
                 high = middle
         }
-        if (low == spans.size)
-            return MarkdownPosition(sourceRange.end)
+        if (low == spans.size) return MarkdownPosition(sourceRange.end)
         val span = spans[low]
-        if (span.literal)
-            return MarkdownPosition(span.source.start + offset - span.text.start)
-        if (offset <= span.text.start)
-            return MarkdownPosition(span.source.start)
-        if (offset >= span.text.end)
-            return MarkdownPosition(span.source.end)
+        if (span.literal) return MarkdownPosition(span.source.start + offset - span.text.start)
+        if (offset <= span.text.start) return MarkdownPosition(span.source.start)
+        if (offset >= span.text.end) return MarkdownPosition(span.source.end)
         return MarkdownPosition(
-            if (bias == MarkdownBias.Before)
-                span.source.start
-            else
-                span.source.end
+            if (bias == MarkdownBias.Before) span.source.start else span.source.end
         )
     }
 
     fun textAt(offset: Long, bias: MarkdownBias = MarkdownBias.After): Long {
-        if (offset <= sourceRange.start)
-            return 0L
-        if (offset >= sourceRange.end)
-            return text.byteLength
+        if (offset <= sourceRange.start) return 0L
+        if (offset >= sourceRange.end) return text.byteLength
         var low = 0L
         var high = spans.size
         while (low < high) {
@@ -83,28 +77,21 @@ internal class MdDisplayText(
             else
                 high = middle
         }
-        if (low == spans.size)
-            return text.byteLength
+        if (low == spans.size) return text.byteLength
         val span = spans[low]
         if (span.literal) {
             val result = span.text.start + offset - span.source.start
             mdDisplayCheckOffset(text, result)
             return result
         }
-        if (offset <= span.source.start)
-            return span.text.start
-        if (offset >= span.source.end)
-            return span.text.end
-        return if (bias == MarkdownBias.Before)
-            span.text.start
-        else
-            span.text.end
+        if (offset <= span.source.start) return span.text.start
+        if (offset >= span.source.end) return span.text.end
+        return if (bias == MarkdownBias.Before) span.text.start else span.text.end
     }
 
     fun actionAt(offset: Long): MdDisplayAction? {
         for (run in runs)
-            if (offset >= run.range.start && offset < run.range.end)
-                return run.action
+            if (offset >= run.range.start && offset < run.range.end) return run.action
         return None
     }
 }
@@ -118,9 +105,14 @@ internal class MdDisplayTextBuilder(val source: MarkdownRange) {
 
     private fun hidden(end: Long) {
         if (end > sourceEnd) {
-            spans.add(
-                MdDisplaySpan(MarkdownRange(length, length), MarkdownRange(sourceEnd, end), false)
-            )
+            spans
+                .add(
+                    MdDisplaySpan(
+                        MarkdownRange(length, length),
+                        MarkdownRange(sourceEnd, end),
+                        false
+                    )
+                )
             sourceEnd = end
         }
     }
@@ -155,34 +147,21 @@ internal class MdDisplayTextBuilder(val source: MarkdownRange) {
         var high = value.spans.size
         while (low < high) {
             val middle = low + (high - low) / 2L
-            if (value.spans[middle].textRange.end <= start)
-                low = middle + 1L
-            else
-                high = middle
+            if (value.spans[middle].textRange.end <= start) low = middle + 1L else high = middle
         }
         while (low < value.spans.size) {
             val span = value.spans[low]
-            if (span.textRange.start >= end)
-                break
-            val a =
-                if (start > span.textRange.start)
-                    start
-                else
-                    span.textRange.start
-            val b =
-                if (end < span.textRange.end)
-                    end
-                else
-                    span.textRange.end
+            if (span.textRange.start >= end) break
+            val a = if (start > span.textRange.start) start else span.textRange.start
+            val b = if (end < span.textRange.end) end else span.textRange.end
             val literal = span.mapping == MarkdownTextMapping.Literal
-            val range =
-                if (literal)
-                    MarkdownRange(
-                        span.sourceRange.start + a - span.textRange.start,
-                        span.sourceRange.start + b - span.textRange.start
-                    )
-                else
-                    span.sourceRange
+            val range = if (literal)
+                MarkdownRange(
+                    span.sourceRange.start + a - span.textRange.start,
+                    span.sourceRange.start + b - span.textRange.start
+                )
+            else
+                span.sourceRange
             append(mdDisplaySlice(value.text, a, b), range, literal, flags, action)
             low += 1L
         }
@@ -199,32 +178,30 @@ internal fun mdDisplayCheckOffset(text: String, offset: Long) {
         throw IllegalArgumentException(Some("Markdown display position is outside text"))
     @Unsafe
     {
-        text.withUtf8Bytes {
-            bytes,
-            length -> @Unsafe
-            {
-                if (offset < length && bytes.load(offset).toInt().and(192) == 128)
-                    throw IllegalArgumentException(
-                        Some("Markdown display position splits a UTF-8 scalar")
-                    )
+        text
+            .withUtf8Bytes { bytes, length ->
+                @Unsafe
+                {
+                    if (offset < length && bytes.load(offset).toInt().and(192) == 128)
+                        throw IllegalArgumentException(
+                            Some("Markdown display position splits a UTF-8 scalar")
+                        )
+                }
             }
-        }
     }
 }
 
 internal fun mdDisplaySlice(text: String, start: Long, end: Long): String {
-    if (start == end)
-        return ""
-    if (start == 0L && end == text.byteLength)
-        return text
+    if (start == end) return ""
+    if (start == 0L && end == text.byteLength) return text
     @Unsafe
     {
-        return text.withUtf8Bytes {
-            bytes,
-            _ -> @Unsafe
-            {
-                return@withUtf8Bytes String.fromUtf8(bytes + start, end - start)
+        return text
+            .withUtf8Bytes { bytes, _ ->
+                @Unsafe
+                {
+                    return@withUtf8Bytes String.fromUtf8(bytes + start, end - start)
+                }
             }
-        }
     }
 }

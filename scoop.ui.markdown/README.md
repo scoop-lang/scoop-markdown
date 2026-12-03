@@ -1,5 +1,7 @@
 # scoop.ui.markdown
 
+从富文本中打开查找会搜索实际显示的正文，包括跨样式短语和折叠内容；替换时显示源码范围。行内展示器可返回带前景、背景或字形样式的 `StyledText`。
+
 预览点击链接或在可编辑富文本中按住主修饰键点击，可从 `MarkdownLinkRequest` 读取该处源文稿 URI。配置 `MarkdownInteractionOptions.importImages` 后，可在可写窗格拖入图片或粘贴截图。
 
 通过 `MarkdownPreviewOptions(typingShortcuts = true)` 启用富文本键入快捷方式。输入段首井号、减号或大于号后按空格，或者手动闭合星号强调和行内代码，即可转换为对应 Markdown。一次撤销可回到触发键之前。

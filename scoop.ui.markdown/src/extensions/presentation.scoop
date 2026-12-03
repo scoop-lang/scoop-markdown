@@ -15,7 +15,10 @@ public class MarkdownImagePresentation public constructor(
 
 /** Inline results participate in the containing paragraph's layout. */
 public enum MarkdownInlinePresentation {
-    Native, Source, Image(MarkdownImagePresentation)
+    Native, Source, Image(MarkdownImagePresentation), StyledText(
+        MarkdownText,
+        MarkdownInlineTextStyle
+    )
 }
 
 /** Block results participate in document layout; native code and source remain line based. */
@@ -39,17 +42,19 @@ public fun markdownImagePresenter(
 ): MarkdownExtensionPresenter = MdImagePresenter(name, kind)
 
 /** Retains the node's standard layout or the Markdown children of a block extension. */
-public fun markdownNativePresenter(name: String): MarkdownExtensionPresenter =
-    MdNativePresenter(name)
+public fun markdownNativePresenter(name: String): MarkdownExtensionPresenter = MdNativePresenter(
+    name
+)
 
 /** Displays complete syntax at the occurrence's original inline or block position. */
-public fun markdownSourcePresenter(name: String): MarkdownExtensionPresenter =
-    MdSourcePresenter(name)
+public fun markdownSourcePresenter(name: String): MarkdownExtensionPresenter = MdSourcePresenter(
+    name
+)
 
 private class MdImagePresenter(
     public override val name: String,
     private val kind: MarkdownImageKind?
-): MarkdownExtensionPresenter {
+) : MarkdownExtensionPresenter {
     public override fun presentInline(span: MarkdownExtensionSpan): MarkdownInlinePresentation =
         when (mdExtensionImage(span, kind)) {
             case Some(val value) -> MarkdownInlinePresentation.Image(value)
@@ -62,11 +67,11 @@ private class MdImagePresenter(
         }
 }
 
-private class MdNativePresenter(public override val name: String): MarkdownExtensionPresenter {
+private class MdNativePresenter(public override val name: String) : MarkdownExtensionPresenter {
     public override fun presentInline(span: MarkdownExtensionSpan): MarkdownInlinePresentation =
         MarkdownInlinePresentation.Native
     public override fun presentBlock(span: MarkdownExtensionSpan): MarkdownBlockPresentation =
         MarkdownBlockPresentation.Native
 }
 
-private class MdSourcePresenter(public override val name: String): MarkdownExtensionPresenter
+private class MdSourcePresenter(public override val name: String) : MarkdownExtensionPresenter

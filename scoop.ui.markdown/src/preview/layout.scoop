@@ -33,69 +33,63 @@ private class MdPreviewMeasurePass(
         host.visibleHeights = host.visibleHeights.record(index, resource.height)
         host.foldedHeights = host.heights
         host.maximumWidth = max(host.maximumWidth, resource.width)
-        if (cache.reused)
-            reused += 1L
+        if (cache.reused) reused += 1L
         return value
     }
 
     fun adjustment(): ScrollAdjustment? {
-        if (host.visibleHeights.visibleCount == 0L)
-            return None
+        if (host.visibleHeights.visibleCount == 0L) return None
         when (alignment()) {
             case Some(val value) -> return Some(value)
             case None -> Unit
         }
         val anchor = host.anchor ?: return None
-        if (
-            anchor.request !=
-                host.scroll.requestRevision ||
-                (presentation?.changes?.snapshot?.revision ?: model.snapshot.revision) !=
-                host.editor.snapshot.revision
+        if (anchor.request !=
+            host.scroll.requestRevision ||
+            (presentation?.changes?.snapshot?.revision ?: model.snapshot.revision) !=
+            host.editor.snapshot.revision
         )
             return None
         val previous = mdFrameRowForKey(model, presentation, anchor.key)
-        val kept =
-            when (previous) {
-                case Some(val index) -> if (host.visibleHeights.extent(index) > 0.0)
-                    Some(index)
-                else
-                    None
-                case None -> None
-            }
-        val index =
-            mdVisibleIndex(
-                host.visibleHeights,
-                kept ?:
-                    mdFrameRowAt(model, presentation, anchor.source.position, anchor.source.bias)
-            )
+        val kept = when (previous) {
+            case Some(val index) ->
+                if (host.visibleHeights.extent(index) > 0.0) Some(index) else None
+            case None -> None
+        }
+        val index = mdVisibleIndex(
+            host.visibleHeights,
+            kept ?: mdFrameRowAt(model, presentation, anchor.source.position, anchor.source.bias)
+        )
         val measured = row(index)
-        val local =
-            when (kept) {
-                case Some(_) -> {
-                    if (anchor.cell < measured.resource.cells.size) {
-                        val cell = measured.resource.cells[anchor.cell]
-                        val position = cell.text.display.toDisplay(anchor.text)
-                        val caret = cell.text.layout.caret(position)
-                        cell.origin.y + (caret?.y ?: 0.0)
-                    } else
-                        0.0
-                }
-                case None -> {
-                    val cellIndex =
-                        mdFrameColumn(
-                            model,
-                            presentation,
-                            index,
-                            anchor.source.position,
-                            anchor.source.bias
-                        )
-                    if (cellIndex < measured.resource.cells.size) {
-                        val cell = measured.resource.cells[cellIndex]
-                        val text = measured.row.cells[cellIndex]
-                        val position =
-                            cell.text.display.toDisplay(
-                                TextPosition(
-                                    text.textAt(
+        val local = when (kept) {
+            case Some(_) -> {
+                if (anchor.cell < measured.resource.cells.size) {
+                    val cell = measured.resource.cells[anchor.cell]
+                    val position = cell.text.display.toDisplay(anchor.text)
+                    val caret = cell.text.layout.caret(position)
+                    cell.origin.y + (caret?.y ?: 0.0)
+                } else
+                    0.0
+            }
+
+            case None -> {
+                val cellIndex = mdFrameColumn(
+                    model,
+                    presentation,
+                    index,
+                    anchor.source.position,
+                    anchor.source.bias
+                )
+                if (cellIndex < measured.resource.cells.size) {
+                    val cell = measured.resource.cells[cellIndex]
+                    val text = measured.row.cells[cellIndex]
+                    val position = cell
+                        .text
+                        .display
+                        .toDisplay(
+                            TextPosition(
+                                text
+                                    .textAt(
                                         mdFrameCellPosition(
                                             model,
                                             presentation,
@@ -103,16 +97,17 @@ private class MdPreviewMeasurePass(
                                             cellIndex,
                                             anchor.source.position,
                                             anchor.source.bias
-                                        ).byteOffset,
+                                        )
+                                            .byteOffset,
                                         anchor.source.bias
                                     )
-                                )
                             )
-                        cell.origin.y + (cell.text.layout.caret(position)?.y ?: 0.0)
-                    } else
-                        0.0
-                }
+                        )
+                    cell.origin.y + (cell.text.layout.caret(position)?.y ?: 0.0)
+                } else
+                    0.0
             }
+        }
         return Some(
             ScrollAdjustment(
                 anchor.request,
@@ -132,40 +127,46 @@ private class MdPreviewMeasurePass(
 
     private fun alignment(): ScrollAdjustment? {
         val value = host.alignment ?: return None
-        if (
-            value.request !=
-                host.scroll.requestRevision ||
-                (presentation?.changes?.snapshot?.revision ?: model.snapshot.revision) !=
-                host.editor.snapshot.revision
+        if (value.request !=
+            host.scroll.requestRevision ||
+            (presentation?.changes?.snapshot?.revision ?: model.snapshot.revision) !=
+            host.editor.snapshot.revision
         )
             return None
         val anchor = value.anchor
-        val index =
-            mdVisibleIndex(
-                host.visibleHeights,
-                mdFrameRowAt(model, presentation, anchor.source.position, anchor.source.bias)
-            )
+        val index = mdVisibleIndex(
+            host.visibleHeights,
+            mdFrameRowAt(model, presentation, anchor.source.position, anchor.source.bias)
+        )
         val measured = row(index)
-        val cellIndex =
-            mdFrameColumn(model, presentation, index, anchor.source.position, anchor.source.bias)
-        if (cellIndex >= measured.resource.cells.size)
-            return None
+        val cellIndex = mdFrameColumn(
+            model,
+            presentation,
+            index,
+            anchor.source.position,
+            anchor.source.bias
+        )
+        if (cellIndex >= measured.resource.cells.size) return None
         val cell = measured.resource.cells[cellIndex]
         val text = measured.row.cells[cellIndex]
-        val position =
-            cell.text.display.toDisplay(
+        val position = cell
+            .text
+            .display
+            .toDisplay(
                 TextPosition(
-                    text.textAt(
-                        mdFrameCellPosition(
-                            model,
-                            presentation,
-                            index,
-                            cellIndex,
-                            anchor.source.position,
+                    text
+                        .textAt(
+                            mdFrameCellPosition(
+                                model,
+                                presentation,
+                                index,
+                                cellIndex,
+                                anchor.source.position,
+                                anchor.source.bias
+                            )
+                                .byteOffset,
                             anchor.source.bias
-                        ).byteOffset,
-                        anchor.source.bias
-                    )
+                        )
                 )
             )
         val caret = cell.text.layout.caret(position) ?: return None
@@ -199,8 +200,8 @@ internal fun mdMeasurePreview(
     context: MeasureContext,
     constraints: Constraints
 ): MarkdownPreviewMeasurement {
-    val outer =
-        constraints.constrain(Size(constraints.maxWidth ?: 640.0, constraints.maxHeight ?: 480.0))
+    val outer = constraints
+        .constrain(Size(constraints.maxWidth ?: 640.0, constraints.maxHeight ?: 480.0))
     val body = host.scrollbars.viewport(outer, context.layoutDirection)
     val size = Size(body.width, body.height)
     val padding = host.options.padding
@@ -214,49 +215,50 @@ internal fun mdMeasurePreview(
     if (widthChanged) {
         host.layoutWidth = width
         host.fontRevision = host.fonts.revision
-        host.heights =
-            mdHeightRun(presentation?.count ?: (model?.display?.rows?.size ?: 0L), estimate)
+        host.heights = mdHeightRun(
+            presentation?.count ?: (model?.display?.rows?.size ?: 0L),
+            estimate
+        )
         host.maximumWidth = 0.0
     }
     mdSyncPreviewFolds(host, model, presentation)
-    val active =
-        model ?:
-            return MarkdownPreviewMeasurement(
-                LayoutMetrics(outer),
-                None,
-                None,
-                host.visibleHeights,
-                [],
-                host.viewport.layout(size, size),
-                host.scroll.requestRevision,
-                padding,
-                0L,
-                folds = host.folded,
-                gutter = gutter
-            )
+    val active = model ?:
+        return MarkdownPreviewMeasurement(
+            LayoutMetrics(outer),
+            None,
+            None,
+            host.visibleHeights,
+            [],
+            host.viewport.layout(size, size),
+            host.scroll.requestRevision,
+            padding,
+            0L,
+            visibleMatches = (host.editorMount?.props?.search ?: None)?.visibleMatches ?: None,
+            folds = host.folded,
+            gutter = gutter
+        )
     val pass = MdPreviewMeasurePass(host, context, active, presentation, width)
     try {
         when (presentation) {
-            case Some(val local) -> if (
-                local.rowIndex >= 0L && host.visibleHeights.extent(local.rowIndex) > 0.0
-            )
-                pass.row(local.rowIndex)
+            case Some(val local) ->
+                if (local.rowIndex >= 0L && host.visibleHeights.extent(local.rowIndex) > 0.0)
+                    pass.row(local.rowIndex)
             case None -> Unit
         }
         when (host.revealTarget) {
-            case Some(val position) -> if (
-                (presentation?.changes?.snapshot?.revision ?: active.snapshot.revision) ==
+            case Some(val position) ->
+                if ((presentation?.changes?.snapshot?.revision ?: active.snapshot.revision) ==
                     host.editor.snapshot.revision
-            ) {
-                val index = mdFrameRowAt(active, presentation, position)
-                if (host.visibleHeights.extent(index) > 0.0)
-                    pass.row(index)
-            }
+                ) {
+                    val index = mdFrameRowAt(active, presentation, position)
+                    if (host.visibleHeights.extent(index) > 0.0) pass.row(index)
+                }
             case None -> Unit
         }
         var adjustment = pass.adjustment()
-        var scroll =
-            host.viewport.layout(
+        var scroll = host
+            .viewport
+            .layout(
                 size,
                 Size(
                     if (host.options.wrapLongLines && host.options.wrapProse)
@@ -270,8 +272,9 @@ internal fun mdMeasurePreview(
         while (true) {
             val before = pass.measured.size
             val offset = scroll.snapshot.offset
-            var index =
-                host.visibleHeights.indexAt(max(0.0, offset.y - padding - host.options.overscan))
+            var index = host
+                .visibleHeights
+                .indexAt(max(0.0, offset.y - padding - host.options.overscan))
             val bottom = offset.y + size.height + host.options.overscan
             while (
                 index <
@@ -284,8 +287,9 @@ internal fun mdMeasurePreview(
                 index = host.visibleHeights.nextVisible(index + 1L)
             }
             adjustment = pass.adjustment()
-            scroll =
-                host.viewport.layout(
+            scroll = host
+                .viewport
+                .layout(
                     size,
                     Size(
                         if (host.options.wrapLongLines && host.options.wrapProse)
@@ -296,16 +300,14 @@ internal fun mdMeasurePreview(
                     ),
                     adjustment
                 )
-            if (pass.measured.size == before)
-                break
+            if (pass.measured.size == before) break
         }
         val rows = ArrayList<MdPreviewMeasuredRow>()
         for (entry in pass.measured)
             rows.add(entry.value)
         val retired = ArrayList<MdDisplayKey>()
         for (entry in host.caches)
-            if (!pass.keys.contains(entry.key))
-                retired.add(entry.key)
+            if (!pass.keys.contains(entry.key)) retired.add(entry.key)
         for (key in retired) {
             host.caches[key]!!.close()
             host.caches.remove(key)
@@ -313,9 +315,8 @@ internal fun mdMeasurePreview(
         return MarkdownPreviewMeasurement(
             LayoutMetrics(outer),
             model,
-            if (
-                (presentation?.changes?.snapshot?.revision ?: active.snapshot.revision) ==
-                    host.editor.snapshot.revision
+            if ((presentation?.changes?.snapshot?.revision ?: active.snapshot.revision) ==
+                host.editor.snapshot.revision
             )
                 Some(host.editor.selection)
             else
@@ -329,11 +330,11 @@ internal fun mdMeasurePreview(
             presentation = presentation,
             inputRevision = host.editor.inputRevision,
             marked = host.editor.markedRange,
-            searchResult =
-                mdCurrentSearch(
-                    host.searchResult,
-                    presentation?.changes?.snapshot ?: active.snapshot
-                ),
+            searchResult = mdCurrentSearch(
+                host.searchResult,
+                presentation?.changes?.snapshot ?: active.snapshot
+            ),
+            visibleMatches = (host.editorMount?.props?.search ?: None)?.visibleMatches ?: None,
             folds = host.folded,
             gutter = gutter
         )

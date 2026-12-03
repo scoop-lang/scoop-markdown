@@ -52,12 +52,13 @@ public class MarkdownPreviewMeasurement internal constructor(
     internal val marked: MarkdownRange? = None,
     internal val searchResult: MarkdownSearchResult? = None,
     internal val folds: MdFoldProjection? = None,
-    internal val gutter: Double = 0.0
-): Closeable {
+    internal val gutter: Double = 0.0,
+    internal val visibleMatches: MdVisibleMatches? = None
+) : Closeable {
     private val owner = ownership ?: MdPreviewRows(rows)
     private var closed = false
-    public val sourceRevision: Long? get() =
-        when (presentation) {
+    public val sourceRevision: Long?
+        get() = when (presentation) {
             case Some(val local) -> Some(local.changes.snapshot.revision)
             case None -> document?.snapshot?.revision
         }
@@ -71,8 +72,7 @@ public class MarkdownPreviewMeasurement internal constructor(
     public val blockIndices: Array<Long> get() = Array<Long>(rows.size) { at -> rows[at].index }
 
     internal fun retain(): MarkdownPreviewMeasurement {
-        if (closed)
-            throw IllegalStateException(Some("Markdown preview measurement is closed"))
+        if (closed) throw IllegalStateException(Some("Markdown preview measurement is closed"))
         return MarkdownPreviewMeasurement(
             metrics,
             document,
@@ -89,24 +89,22 @@ public class MarkdownPreviewMeasurement internal constructor(
             marked,
             searchResult,
             folds,
-            gutter
+            gutter,
+            visibleMatches
         )
     }
 
     internal fun row(index: Long): MdPreviewMeasuredRow? {
         for (item in rows)
-            if (item.index == index)
-                return Some(item)
+            if (item.index == index) return Some(item)
         return None
     }
 
     internal fun hit(point: Point): MarkdownPreviewHit? {
         val model = document ?: return None
-        if (heights.visibleCount == 0L)
-            return None
+        if (heights.visibleCount == 0L) return None
         var index = heights.indexAt(point.y - padding)
-        if (index == heights.count)
-            index = heights.previousVisible(index)
+        if (index == heights.count) index = heights.previousVisible(index)
         val measured = row(index) ?: return None
         var source = MarkdownPosition(measured.row.range.start)
         var affinity = TextAffinity.Downstream
@@ -127,8 +125,10 @@ public class MarkdownPreviewMeasurement internal constructor(
                 cellIndex += 1L
             val cell = measured.resource.cells[cellIndex]
             val text = measured.row.cells[cellIndex]
-            val hit =
-                cell.text.layout.hitTest(
+            val hit = cell
+                .text
+                .layout
+                .hitTest(
                     Point(
                         point.x - contentX - cell.origin.x,
                         point.y - padding - heights.prefix(index) - cell.origin.y
@@ -138,16 +138,16 @@ public class MarkdownPreviewMeasurement internal constructor(
             selectedCell = cellIndex
             textPosition = displayed
             affinity = hit.affinity
-            source =
-                text.sourceAt(
+            source = text
+                .sourceAt(
                     displayed.byteOffset,
                     if (hit.affinity == TextAffinity.Upstream)
                         MarkdownBias.Before
                     else
                         MarkdownBias.After
                 )
-            action =
-                text.actionAt(
+            action = text
+                .actionAt(
                     if (hit.affinity == TextAffinity.Upstream && displayed.byteOffset > 0L)
                         displayed.byteOffset - 1L
                     else
@@ -155,51 +155,45 @@ public class MarkdownPreviewMeasurement internal constructor(
                 )
         }
         when (action) {
-            case None -> when (measured.row.sourceAction) {
-                case Some(val range) -> action = Some(MdDisplayAction.Source(range))
-                case None -> Unit
-            }
+            case None ->
+                when (measured.row.sourceAction) {
+                    case Some(val range) -> action = Some(MdDisplayAction.Source(range))
+                    case None -> Unit
+                }
             case Some(_) -> Unit
         }
         val local = presentation?.isLocal(index, selectedCell) ?: false
         var generated = measured.row.generated
-        when (
-            if (local)
-                None
-            else
-                model.processed
-        ) {
+        when (if (local) None else model.processed) {
             case Some(val processed) -> {
                 for (
-                    entry in processed.sourceMap.origins(
-                        MarkdownRange(source.byteOffset, source.byteOffset)
-                    )
+                    entry in processed
+                        .sourceMap
+                        .origins(
+                            MarkdownRange(source.byteOffset, source.byteOffset)
+                        )
                 )
                     when (entry.origin) {
                         case MarkdownSourceOrigin.Generated(_, _, _) -> generated = true
                         else -> Unit
                     }
             }
+
             case None -> Unit
         }
-        val bias =
-            if (affinity == TextAffinity.Upstream)
-                MarkdownBias.Before
-            else
-                MarkdownBias.After
+        val bias = if (affinity == TextAffinity.Upstream)
+            MarkdownBias.Before
+        else
+            MarkdownBias.After
         val original = mdFrameCellOriginal(model, presentation, index, selectedCell, source, bias)
-        val range =
-            if (presentation?.isActive(index, selectedCell) ?: false)
-                presentation!!.activeSourceRange
-            else
-                mdFrameRowRange(model, presentation, index, measured.row.range)
+        val range = if (presentation?.isActive(index, selectedCell) ?: false)
+            presentation!!.activeSourceRange
+        else
+            mdFrameRowRange(model, presentation, index, measured.row.range)
         return Some(
             MarkdownPreviewHit(
                 original,
-                if (local)
-                    mdFrameExpanded(model, presentation, original, bias)
-                else
-                    source,
+                if (local) mdFrameExpanded(model, presentation, original, bias) else source,
                 range,
                 generated,
                 measured.row.node,
@@ -226,9 +220,9 @@ public class MarkdownPreviewMeasurement internal constructor(
         val cellIndex = mdFrameColumn(model, presentation, index, position, bias)
         val cell = measured.resource.cells[cellIndex]
         val text = measured.row.cells[cellIndex]
-        val raw =
-            TextPosition(
-                text.textAt(
+        val raw = TextPosition(
+            text
+                .textAt(
                     mdFrameCellPosition(
                         model,
                         presentation,
@@ -236,26 +230,23 @@ public class MarkdownPreviewMeasurement internal constructor(
                         cellIndex,
                         position,
                         bias
-                    ).byteOffset,
+                    )
+                        .byteOffset,
                     bias
                 ),
-                if (bias == MarkdownBias.Before)
-                    TextAffinity.Upstream
-                else
-                    TextAffinity.Downstream
-            )
+            if (bias == MarkdownBias.Before) TextAffinity.Upstream else TextAffinity.Downstream
+        )
         var displayed = cell.text.display.toDisplay(raw)
         val boundaries = cell.text.layout.graphemeBoundaries
         val boundary = mdSourceBoundaryIndex(boundaries, displayed.byteOffset)
         if (boundary < boundaries.size && boundaries[boundary] != displayed.byteOffset)
-            displayed =
-                TextPosition(
-                    if (bias == MarkdownBias.Before && boundary > 0L)
-                        boundaries[boundary - 1L]
-                    else
-                        boundaries[boundary],
-                    displayed.affinity
-                )
+            displayed = TextPosition(
+                if (bias == MarkdownBias.Before && boundary > 0L)
+                    boundaries[boundary - 1L]
+                else
+                    boundaries[boundary],
+                displayed.affinity
+            )
         val rect = cell.text.layout.caret(displayed) ?: return None
         return Some(
             Rect(
@@ -276,8 +267,8 @@ public class MarkdownPreviewMeasurement internal constructor(
                 Rect(contentX, padding + heights.prefix(index), 1.0, measured.resource.height)
             )
         val cell = measured.resource.cells[hit.cellIndex]
-        val rect =
-            cell.text.layout.caret(cell.text.display.toDisplay(hit.textPosition)) ?: return None
+        val rect = cell.text.layout.caret(cell.text.display.toDisplay(hit.textPosition)) ?:
+            return None
         return Some(
             Rect(
                 contentX + cell.origin.x + rect.x,
@@ -289,8 +280,7 @@ public class MarkdownPreviewMeasurement internal constructor(
     }
 
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         closed = true
         owner.release()
     }
@@ -300,27 +290,24 @@ internal fun mdPreviewExpanded(
     model: MarkdownParsedDocument,
     position: MarkdownPosition,
     bias: MarkdownBias = MarkdownBias.After
-): MarkdownPosition =
-    when (model.processed) {
-        case Some(val processed) -> processed.sourceMap.expandedAt(position, bias)
-        case None -> position
-    }
+): MarkdownPosition = when (model.processed) {
+    case Some(val processed) -> processed.sourceMap.expandedAt(position, bias)
+    case None -> position
+}
 
 internal fun mdPreviewOriginal(
     model: MarkdownParsedDocument,
     position: MarkdownPosition,
     bias: MarkdownBias = MarkdownBias.After
-): MarkdownPosition =
-    when (model.processed) {
-        case Some(val processed) -> processed.sourceMap.sourceAt(position, bias)
-        case None -> position
-    }
+): MarkdownPosition = when (model.processed) {
+    case Some(val processed) -> processed.sourceMap.sourceAt(position, bias)
+    case None -> position
+}
 
 internal fun mdPreviewOriginalRange(
     model: MarkdownParsedDocument,
     range: MarkdownRange
-): MarkdownRange =
-    when (model.processed) {
-        case Some(val processed) -> processed.sourceMap.sourceRange(range)
-        case None -> range
-    }
+): MarkdownRange = when (model.processed) {
+    case Some(val processed) -> processed.sourceMap.sourceRange(range)
+    case None -> range
+}

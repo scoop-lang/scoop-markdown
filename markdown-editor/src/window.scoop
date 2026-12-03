@@ -33,7 +33,14 @@ internal class EditorWindow(
     internal val fileCommandPending: Boolean
         get() = files.isPending || confirmation.isPending || conflictDialog.isPending
     internal val parser = scope
-        .resource { MarkdownParseController(editor, workers, scope.application.proxy()) }
+        .resource {
+            MarkdownParseController(
+                editor,
+                workers,
+                scope.application.proxy(),
+                editorMarkdownOptions()
+            )
+        }
     internal val images = scope
         .resource { MarkdownImageController(workers, scope.application.proxy(), renderers) }
     internal val view = MarkdownEditorViewState(editor, MarkdownEditorMode.Wysiwyg)

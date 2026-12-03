@@ -1,5 +1,7 @@
 # scoop.markdown
 
+显式注册 `MarkdownHighlightExtension` 后，`==重点==` 的正文和标记保留各自的源位置。
+
 编辑段末的带样式文字时，`MarkdownInlineContent.isAfterClosingDelimiter(position)` 可判断源码光标是否已经越过闭合标记。
 
 纯 Scoop 的独立 Markdown 文档库，不依赖 UI、window、graphics 或 native Markdown 后端。核心文档与扩展框架按[设计](../docs/markdown/DESIGN.md)实施，已验证范围见[实施记录](../docs/markdown/PROGRESS.md)。

@@ -319,3 +319,5 @@ prepareReplace(index, text, template) 和 prepareReplaceAll(text, template) 返�
 后续结构修改与跨修改的节点身份复用继续按设计增补。普通解析结果里的身份不构成跨独立解析的匹配猜测。保存、修改与解析各自有明确边界，parse 不成为读取快照或源码输入的隐式副作用；公式与 Mermaid 的图像工具不参与 headless 文档的解析／生成合法性。
 
 当光标恰在段末行内强调、粗体、删除线或代码的闭合标记之后，`inlineContentAt` 及 `textContent` 仍返回该段的可编辑正文。`MarkdownInlineContent.isAfterClosingDelimiter` 可区分在标记之后继续键入与在样式正文末尾继续键入。
+
+只读投影的匹配可映射到文稿坐标以便导航；该结果仅定位，源码替换必须基于对原文执行的查询。显式注册的 `MarkdownHighlightExtension` 将同一行的 `==正文==` 解析为有来源映射的行内扩展。

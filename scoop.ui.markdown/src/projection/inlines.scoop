@@ -2,6 +2,7 @@ package scoop.ui.markdown
 
 import scoop.collections.HashMap
 import scoop.markdown.*
+import scoop.graphics.Color
 
 private class MdInlineFrame(
     val node: MarkdownNode,
@@ -16,8 +17,19 @@ internal fun mdDisplayFlags(
     strike: Boolean = value.strike,
     code: Boolean = value.code,
     link: Boolean = value.link,
-    syntax: MarkdownCodeKind? = value.syntax
-): MdDisplayFlags = MdDisplayFlags(strong, emphasis, strike, code, link, syntax)
+    syntax: MarkdownCodeKind? = value.syntax,
+    foreground: Color? = value.foreground,
+    background: Color? = value.background
+): MdDisplayFlags = MdDisplayFlags(
+    strong,
+    emphasis,
+    strike,
+    code,
+    link,
+    syntax,
+    foreground,
+    background
+)
 
 internal fun mdDisplayInlines(
     node: MarkdownNode,
@@ -25,19 +37,27 @@ internal fun mdDisplayInlines(
     extensions: MarkdownExtensionIndex,
     presenters: MdExtensionPresenters = MdExtensionPresenters(),
     range: MarkdownRange = node.range
-): MdDisplayText =
-    mdDisplayInlineNodes(node.children, footnotes, range, false, extensions, presenters)
+): MdDisplayText = mdDisplayInlineNodes(
+    node.children,
+    footnotes,
+    range,
+    false,
+    extensions,
+    presenters
+)
 
 internal fun mdDisplayEditable(
     content: MarkdownInlineContent,
     presenters: MdExtensionPresenters = MdExtensionPresenters()
 ): MdDisplayText {
     val first = content.text.sourceAt(MarkdownPosition(0L), MarkdownBias.After).byteOffset
-    val last =
-        content.text.sourceAt(
+    val last = content
+        .text
+        .sourceAt(
             MarkdownPosition(content.text.byteLength),
             MarkdownBias.Before
-        ).byteOffset
+        )
+        .byteOffset
     return mdDisplayInlineNodes(
         content.nodes,
         HashMap(),
@@ -68,171 +88,193 @@ private fun mdDisplayInlineNodes(
         val current = item.node
         when (extensions.forNode(current.id)) {
             case Some(val span) -> {
-                val presentation =
-                    if (span.form == MarkdownExtensionForm.Inline)
-                        presenters.inline(span)
-                    else
-                        when (presenters.block(span)) {
-                            case MarkdownBlockPresentation.Native -> MarkdownInlinePresentation.Native
-                            case MarkdownBlockPresentation.Source -> MarkdownInlinePresentation.Source
-                            case MarkdownBlockPresentation.Image(
-                                val value
-                            ) -> MarkdownInlinePresentation.Image(value)
-                        }
+                val presentation = if (span.form == MarkdownExtensionForm.Inline)
+                    presenters.inline(span)
+                else
+                    when (presenters.block(span)) {
+                        case MarkdownBlockPresentation.Native -> MarkdownInlinePresentation.Native
+                        case MarkdownBlockPresentation.Source -> MarkdownInlinePresentation.Source
+                        case MarkdownBlockPresentation.Image(val value) ->
+                            MarkdownInlinePresentation.Image(value)
+                    }
                 when (presentation) {
-                    case MarkdownInlinePresentation.Native -> Unit
-                    case MarkdownInlinePresentation.Source -> {
-                        builder.append(
-                            "\u{fffc}",
-                            current.range,
-                            false,
-                            item.flags,
-                            Some(MdDisplayAction.Source(current.range)),
-                            Some(MdDisplayObject.Source(span.snapshot.read(span.sourceRange)))
+                    case MarkdownInlinePresentation.StyledText(val text, val style) -> {
+                        val flags = mdDisplayFlags(
+                            item.flags, strong = style.strong || item.flags.strong,
+                            emphasis = style.emphasis || item.flags.emphasis, foreground = style
+                                .foreground,
+                            background = style.background
                         )
+                        builder.mapped(text, flags, Some(MdDisplayAction.Source(current.range)))
                         continue
                     }
+
+                    case MarkdownInlinePresentation.Native -> Unit
+
+                    case MarkdownInlinePresentation.Source -> {
+                        builder
+                            .append(
+                                "\u{fffc}",
+                                current.range,
+                                false,
+                                item.flags,
+                                Some(MdDisplayAction.Source(current.range)),
+                                Some(MdDisplayObject.Source(span.snapshot.read(span.sourceRange)))
+                            )
+                        continue
+                    }
+
                     case MarkdownInlinePresentation.Image(val value) -> {
-                        val action =
-                            when (current.content) {
-                                case MarkdownContent.Image(_) -> when (item.action) {
+                        val action = when (current.content) {
+                            case MarkdownContent.Image(_) ->
+                                when (item.action) {
                                     case Some(val action) -> Some(action)
                                     case None -> Some(MdDisplayAction.Source(current.range))
                                 }
-                                else -> Some(MdDisplayAction.Source(current.range))
-                            }
-                        builder.append(
-                            "\u{fffc}",
-                            current.range,
-                            false,
-                            item.flags,
-                            action,
-                            Some(mdExtensionImageObject(span, value))
-                        )
+                            else -> Some(MdDisplayAction.Source(current.range))
+                        }
+                        builder
+                            .append(
+                                "\u{fffc}",
+                                current.range,
+                                false,
+                                item.flags,
+                                action,
+                                Some(mdExtensionImageObject(span, value))
+                            )
                         continue
                     }
                 }
             }
+
             case None -> Unit
         }
         when (current.content) {
             case MarkdownContent.Text(val text) -> builder.mapped(text, item.flags, item.action)
             case MarkdownContent.CodeSpan(val text) ->
-            builder.mapped(text, mdDisplayFlags(item.flags, code = true), item.action)
+                builder.mapped(text, mdDisplayFlags(item.flags, code = true), item.action)
             case MarkdownContent.Emphasis ->
-            mdInlineChildren(
-                pending,
-                current,
-                mdDisplayFlags(item.flags, emphasis = true),
-                item.action
-            )
-            case MarkdownContent.Strong ->
-            mdInlineChildren(
-                pending,
-                current,
-                mdDisplayFlags(item.flags, strong = true),
-                item.action
-            )
-            case MarkdownContent.Strikethrough ->
-            mdInlineChildren(
-                pending,
-                current,
-                mdDisplayFlags(item.flags, strike = true),
-                item.action
-            )
-            case MarkdownContent.Link(val target) ->
-            mdInlineChildren(
-                pending,
-                current,
-                mdDisplayFlags(item.flags, link = true),
-                Some(MdDisplayAction.Link(target.destination.text))
-            )
-            case MarkdownContent.Image(_) ->
-            builder.append(
-                "\u{fffc}",
-                current.range,
-                false,
-                item.flags,
-                item.action,
-                Some(
-                    mdExtensionImageObject(
-                        extensions.forNode(current.id)!!,
-                        mdExtensionImage(extensions.forNode(current.id)!!)!!
-                    )
+                mdInlineChildren(
+                    pending,
+                    current,
+                    mdDisplayFlags(item.flags, emphasis = true),
+                    item.action
                 )
-            )
+            case MarkdownContent.Strong ->
+                mdInlineChildren(
+                    pending,
+                    current,
+                    mdDisplayFlags(item.flags, strong = true),
+                    item.action
+                )
+            case MarkdownContent.Strikethrough ->
+                mdInlineChildren(
+                    pending,
+                    current,
+                    mdDisplayFlags(item.flags, strike = true),
+                    item.action
+                )
+            case MarkdownContent.Link(val target) ->
+                mdInlineChildren(
+                    pending,
+                    current,
+                    mdDisplayFlags(item.flags, link = true),
+                    Some(MdDisplayAction.Link(target.destination.text))
+                )
+            case MarkdownContent.Image(_) ->
+                builder
+                    .append(
+                        "\u{fffc}",
+                        current.range,
+                        false,
+                        item.flags,
+                        item.action,
+                        Some(
+                            mdExtensionImageObject(
+                                extensions.forNode(current.id)!!,
+                                mdExtensionImage(extensions.forNode(current.id)!!)!!
+                            )
+                        )
+                    )
             case MarkdownContent.Extension(val value) ->
-            builder.append(
-                "\u{fffc}",
-                current.range,
-                false,
-                item.flags,
-                Some(MdDisplayAction.Source(current.range)),
-                Some(MdDisplayObject.Source(value.source.text))
-            )
+                builder
+                    .append(
+                        "\u{fffc}",
+                        current.range,
+                        false,
+                        item.flags,
+                        Some(MdDisplayAction.Source(current.range)),
+                        Some(MdDisplayObject.Source(value.source.text))
+                    )
+
             case MarkdownContent.FootnoteReference(val label) -> {
                 if (editable) {
-                    builder.append(
-                        "\u{fffc}",
-                        current.range,
-                        false,
-                        item.flags,
-                        Some(MdDisplayAction.Source(current.range)),
-                        Some(MdDisplayObject.Source("[^" + label + "]"))
-                    )
+                    builder
+                        .append(
+                            "\u{fffc}",
+                            current.range,
+                            false,
+                            item.flags,
+                            Some(MdDisplayAction.Source(current.range)),
+                            Some(MdDisplayObject.Source("[^" + label + "]"))
+                        )
                     continue
                 }
-                val entry =
-                    footnotes[label] ?:
-                        throw IllegalStateException(
-                            Some("Resolved Markdown footnote has no display entry")
-                        )
-                builder.append(
-                    "[" + entry._1.toString() + "]",
-                    current.range,
-                    false,
-                    mdDisplayFlags(item.flags, link = true),
-                    Some(MdDisplayAction.Navigate(entry._2))
-                )
+                val entry = footnotes[label] ?:
+                    throw IllegalStateException(
+                        Some("Resolved Markdown footnote has no display entry")
+                    )
+                builder
+                    .append(
+                        "[" + entry._1.toString() + "]",
+                        current.range,
+                        false,
+                        mdDisplayFlags(item.flags, link = true),
+                        Some(MdDisplayAction.Navigate(entry._2))
+                    )
             }
+
             case MarkdownContent.SoftBreak ->
-            builder.append(" ", current.range, false, item.flags, item.action)
+                builder.append(" ", current.range, false, item.flags, item.action)
             case MarkdownContent.HardBreak ->
-            builder.append("\n", current.range, false, item.flags, item.action)
+                builder.append("\n", current.range, false, item.flags, item.action)
+
             case MarkdownContent.HtmlInline(val source) -> {
                 if (editable) {
-                    builder.append(
-                        "\u{fffc}",
-                        current.range,
-                        false,
-                        item.flags,
-                        Some(MdDisplayAction.Source(current.range)),
-                        Some(MdDisplayObject.Source(source.text))
-                    )
+                    builder
+                        .append(
+                            "\u{fffc}",
+                            current.range,
+                            false,
+                            item.flags,
+                            Some(MdDisplayAction.Source(current.range)),
+                            Some(MdDisplayObject.Source(source.text))
+                        )
                     continue
                 }
-                if (
+                if (source.text ==
+                    "<br>" ||
                     source.text ==
-                        "<br>" ||
-                        source.text ==
-                        "<br/>" ||
-                        source.text ==
-                        "<br />" ||
-                        source.text ==
-                        "<BR>" ||
-                        source.text ==
-                        "<BR/>" ||
-                        source.text ==
-                        "<BR />"
+                    "<br/>" ||
+                    source.text ==
+                    "<br />" ||
+                    source.text ==
+                    "<BR>" ||
+                    source.text ==
+                    "<BR/>" ||
+                    source.text ==
+                    "<BR />"
                 )
                     builder.append("\n", current.range, false, item.flags, item.action)
                 else
-                    builder.mapped(
-                        source,
-                        mdDisplayFlags(item.flags, code = true),
-                        Some(MdDisplayAction.Source(current.range))
-                    )
+                    builder
+                        .mapped(
+                            source,
+                            mdDisplayFlags(item.flags, code = true),
+                            Some(MdDisplayAction.Source(current.range))
+                        )
             }
+
             else -> mdInlineChildren(pending, current, item.flags, item.action)
         }
     }
@@ -265,6 +307,7 @@ internal fun mdDisplayAlternate(node: MarkdownNode): String {
             case MarkdownContent.Extension(val value) -> result.append(value.source.text)
             case MarkdownContent.SoftBreak -> result.append(' ')
             case MarkdownContent.HardBreak -> result.append('\n')
+
             else -> {
                 var index = current.children.size
                 while (index > 0L) {
@@ -277,12 +320,8 @@ internal fun mdDisplayAlternate(node: MarkdownNode): String {
     return result.toString()
 }
 
-internal fun mdDisplayObjectText(value: MdDisplayObject): String =
-    when (value) {
-        case MdDisplayObject.Source(val text) -> text
-        case MdDisplayObject.Image(val image, _) ->
-        if (image.alternateText == "")
-            image.source.text
-        else
-            image.alternateText
-    }
+internal fun mdDisplayObjectText(value: MdDisplayObject): String = when (value) {
+    case MdDisplayObject.Source(val text) -> text
+    case MdDisplayObject.Image(val image, _) ->
+        if (image.alternateText == "") image.source.text else image.alternateText
+}
