@@ -20,18 +20,17 @@ public class MarkdownRichHost public constructor(
     images: MarkdownImageController? = None,
     documentUri: String = "",
     initialScroll: ScrollState? = None
-): Closeable {
-    internal val preview =
-        MarkdownPreviewHost(
-            scope,
-            controller,
-            style,
-            options,
-            fonts,
-            images,
-            documentUri,
-            initialScroll
-        )
+) : Closeable {
+    internal val preview = MarkdownPreviewHost(
+        scope,
+        controller,
+        style,
+        options,
+        fonts,
+        images,
+        documentUri,
+        initialScroll
+    )
     internal val editor: MarkdownEditorState get() = preview.editor
     internal val window: Window get() = scope.nativeWindow
     internal var input: MarkdownRichInput? = None
@@ -40,8 +39,8 @@ public class MarkdownRichHost public constructor(
     internal var extensionIndex: MarkdownExtensionIndex? = None
     internal var deferSourceActivation = false
     internal var sourceEditingChanged: (MarkdownSourceRegion?) -> Unit = { _ -> Unit }
-    internal val editingSource: Boolean get() =
-        when (raw) {
+    internal val editingSource: Boolean
+        get() = when (raw) {
             case Some(_) -> true;
             case None -> false
         }
@@ -58,8 +57,8 @@ public class MarkdownRichHost public constructor(
     private val styles = state(MdRichStyles())
     private val blocks = MdBlockControls()
     private var subscription = editor.document.observe { change -> sourceChanged(change) }
-    internal val blink =
-        scope.createDeadline {
+    internal val blink = scope
+        .createDeadline {
             if (!closed && area.isFocusActive && window.isVisible && !window.isOccluded) {
                 caretVisible = !caretVisible
                 scope.requestFrame()
@@ -68,23 +67,26 @@ public class MarkdownRichHost public constructor(
     public val area: InputArea get() = preview.area
     public val focus: FocusTarget get() = preview.focus
     public val scroll: ScrollState get() = preview.scroll
-    public val state: MarkdownEditorState get() {
-        checkOpen();
-        return editor
-    }
-    public val isClosed: Boolean get() = closed
-    public val nativeInputState: TextInputState? get() {
-        checkOpen();
-        return when (raw) {
-            case Some(val active) -> Some(active.input.inputState)
-            case None -> input?.inputState
+    public val state: MarkdownEditorState
+        get() {
+            checkOpen();
+            return editor
         }
-    }
+    public val isClosed: Boolean get() = closed
+    public val nativeInputState: TextInputState?
+        get() {
+            checkOpen();
+            return when (raw) {
+                case Some(val active) -> Some(active.input.inputState)
+                case None -> input?.inputState
+            }
+        }
     /** The active source island, sharing this host's native input area and document history. */
-    public val sourceRegion: MarkdownSourceRegion? get() {
-        checkOpen();
-        return raw?.region
-    }
+    public val sourceRegion: MarkdownSourceRegion?
+        get() {
+            checkOpen();
+            return raw?.region
+        }
 
     /** Opens the original bytes in place. A current projection is required. */
     public fun editSource(range: MarkdownRange): Boolean {
@@ -103,10 +105,11 @@ public class MarkdownRichHost public constructor(
         checkOpen()
         perform { mdFinishRichSource(this, true) }
     }
-    public val measurement: MarkdownPreviewMeasurement? get() {
-        checkOpen();
-        return preview.measurement
-    }
+    public val measurement: MarkdownPreviewMeasurement?
+        get() {
+            checkOpen();
+            return preview.measurement
+        }
 
     init {
         preview.rich = Some(this)
@@ -115,41 +118,38 @@ public class MarkdownRichHost public constructor(
     }
 
     internal fun checkOpen() {
-        if (closed)
-            throw IllegalStateException(Some("Markdown rich host is closed"))
+        if (closed) throw IllegalStateException(Some("Markdown rich host is closed"))
         preview.checkOpen()
     }
 
     private fun sourceChanged(change: MarkdownChange) {
-        if (closed)
-            return
+        if (closed) return
         raw?.advance(change)
         when (local) {
-            case Some(val state) -> if (!state.advance(change))
-                local = None
+            case Some(val state) -> if (!state.advance(change)) local = None
             case None -> Unit
         }
         invalidate()
         changed(change)
     }
 
-    internal fun ownsOtherComposition(): Boolean =
-        when (editor.composition) {
-            case Some(val active) -> when (raw) {
+    internal fun ownsOtherComposition(): Boolean = when (editor.composition) {
+        case Some(val active) ->
+            when (raw) {
                 case Some(val current) -> active.owner !== current.input.compositionOwner
-                case None -> when (input) {
-                    case Some(val current) -> active.owner !== current.compositionOwner
-                    case None -> true
-                }
+                case None ->
+                    when (input) {
+                        case Some(val current) -> active.owner !== current.compositionOwner
+                        case None -> true
+                    }
             }
-            case None -> false
-        }
+        case None -> false
+    }
 
     internal fun refresh() {
         mdRefreshRich(this)
         val next = mdRichStyleValues(this)
-        if (next != styles.value)
-            styles.value = next
+        if (next != styles.value) styles.value = next
         blocks.update(this)
     }
 
@@ -161,7 +161,7 @@ public class MarkdownRichHost public constructor(
         focus: FocusOptions = FocusOptions(visibility = FocusVisibility.Always),
         fonts: FontCollection? = None,
         onChanged: (MarkdownChange) -> Unit = { _ -> Unit },
-        onOpenLink: (String) -> Unit = { _ -> Unit },
+        onOpenLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit },
         onSource: ((MarkdownRange) -> Unit)? = None,
         images: MarkdownImageController? = None,
         documentUri: String = "",
@@ -178,28 +178,26 @@ public class MarkdownRichHost public constructor(
             preview.presentation = None
             local = None
         }
-        if (rebound)
-            subscription.close()
-        preview.update(
-            controller,
-            style,
-            options,
-            focus,
-            fonts,
-            onOpenLink,
-            onSource ?:
-                {
-                    range ->
-                    editSource(range);
-                    Unit
-                },
-            images,
-            documentUri,
-            searchResult,
-            folding
-        )
-        if (rebound)
-            subscription = editor.document.observe { change -> sourceChanged(change) }
+        if (rebound) subscription.close()
+        preview
+            .update(
+                controller,
+                style,
+                options,
+                focus,
+                fonts,
+                onOpenLink,
+                onSource ?:
+                    { range ->
+                        editSource(range);
+                        Unit
+                    },
+                images,
+                documentUri,
+                searchResult,
+                folding
+            )
+        if (rebound) subscription = editor.document.observe { change -> sourceChanged(change) }
         this.readOnly = readOnly
         changed = onChanged
         area.textInput = !readOnly && options.enabled
@@ -245,10 +243,11 @@ public class MarkdownRichHost public constructor(
         return styles.value.code
     }
 
-    public val canEditTarget: Boolean get() {
-        checkOpen()
-        return styles.value.target
-    }
+    public val canEditTarget: Boolean
+        get() {
+            checkOpen()
+            return styles.value.target
+        }
 
     public fun beginTarget(kind: MarkdownTargetKind): MarkdownTargetDraft? {
         checkOpen()
@@ -289,18 +288,13 @@ public class MarkdownRichHost public constructor(
     }
 
     private fun applyCode(enabled: Boolean): Boolean {
-        if (styles.value.code == MarkdownStyleState.Unavailable)
-            return false
+        if (styles.value.code == MarkdownStyleState.Unavailable) return false
         val active = input ?: return false
         val before = editor.snapshot
         try {
-            perform {
-                if (active.setCode(enabled))
-                    retire()
-            }
+            perform { if (active.setCode(enabled)) retire() }
         } catch (failure: IllegalArgumentException) {
-            if (editor.snapshot !== before)
-                throw failure
+            if (editor.snapshot !== before) throw failure
             return false
         }
         return true
@@ -309,16 +303,12 @@ public class MarkdownRichHost public constructor(
     public fun executeClipboard(command: MarkdownClipboardCommand): Boolean {
         checkOpen()
         editor.checkEdit()
-        if (!preview.options.enabled || !area.scope.isInputAllowed)
-            return false
+        if (!preview.options.enabled || !area.scope.isInputAllowed) return false
         refresh()
         return when (command) {
             case CopyText -> mdClipboardCopy(preview, Some(command))
             case CopyMarkdown -> mdClipboardCopy(preview, Some(command))
-            else -> if (readOnly)
-                false
-            else
-                mdRichPaste(this, Some(command))
+            else -> if (readOnly) false else mdRichPaste(this, Some(command))
         }
     }
 
@@ -347,21 +337,16 @@ public class MarkdownRichHost public constructor(
     }
 
     private fun applyStyle(style: MarkdownInlineStyle, enabled: Boolean): Boolean {
-        if (styles.value.value(style) == MarkdownStyleState.Unavailable)
-            return false
+        if (styles.value.value(style) == MarkdownStyleState.Unavailable) return false
         val active = input ?: return false
-        perform {
-            if (active.setStyle(style, enabled))
-                retire()
-        }
+        perform { if (active.setStyle(style, enabled)) retire() }
         return true
     }
 
     internal fun perform(origin: TextInputOrigin? = None, action: () -> Unit) {
         try {
             action()
-        }
-        finally {
+        } finally {
             refresh()
             invalidate()
             publishNative(origin)
@@ -370,8 +355,7 @@ public class MarkdownRichHost public constructor(
     }
 
     internal fun invalidate() {
-        if (closed || !scope.isMounted)
-            return
+        if (closed || !scope.isMounted) return
         area.setCaret(None, nativeInputState?.revision)
         caretVisible = true
         blink.cancel()
@@ -379,56 +363,52 @@ public class MarkdownRichHost public constructor(
     }
 
     internal fun retire() {
-        if (scope.isMounted && !area.isClosed)
-            retiring = area.restartTextInput()
+        if (scope.isMounted && !area.isClosed) retiring = area.restartTextInput()
     }
 
     internal fun publishNative(origin: TextInputOrigin? = None) {
-        if (
-            closed ||
-                retiring ||
-                !sessionEnabled ||
-                !area.isFocusActive ||
-                readOnly ||
-                !preview.options.enabled ||
-                ownsOtherComposition()
+        if (closed ||
+            retiring ||
+            !sessionEnabled ||
+            !area.isFocusActive ||
+            readOnly ||
+            !preview.options.enabled ||
+            ownsOtherComposition()
         )
             return
         val connection = connection ?: return
         val rect = area.visibleCaretBounds ?: Rect(0.0, 0.0, 0.0, 0.0)
-        val caret =
-            LogicalRect(LogicalPosition(rect.x, rect.y), LogicalSize(rect.width, rect.height))
-        val state =
-            when (raw) {
-                case Some(val active) -> {
-                    if (active.input.documentRevision != editor.snapshot.revision)
-                        return
-                    active.input.snapshot(caret)
-                }
-                case None -> {
-                    val active = input ?: return
-                    if (active.content.snapshot !== editor.snapshot)
-                        return
-                    active.snapshot(caret)
-                }
+        val caret = LogicalRect(
+            LogicalPosition(rect.x, rect.y),
+            LogicalSize(rect.width, rect.height)
+        )
+        val state = when (raw) {
+            case Some(val active) -> {
+                if (active.input.documentRevision != editor.snapshot.revision) return
+                active.input.snapshot(caret)
             }
+
+            case None -> {
+                val active = input ?: return
+                if (active.content.snapshot !== editor.snapshot) return
+                active.snapshot(caret)
+            }
+        }
         window.publishTextInputState(connection, state, origin)
     }
 
     internal fun scheduleBlink() {
-        if (
-            !closed &&
-                area.isFocusActive &&
-                window.isVisible &&
-                !window.isOccluded &&
-                !blink.isScheduled
+        if (!closed &&
+            area.isFocusActive &&
+            window.isVisible &&
+            !window.isOccluded &&
+            !blink.isScheduled
         )
             blink.schedule(MonotonicTimeSource.now() + Duration.milliseconds(500L))
     }
 
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         editor.storage.checkMutation()
         closed = true
         var failure: Throwable? = None

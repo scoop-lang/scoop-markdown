@@ -12,51 +12,72 @@ import scoop.ui.style.ThemeSource
 import scoop.ui.markdown.*
 import scoop.window.*
 
+internal enum EditorProbeScenario {
+    Reuse, Formatting, Typing, Attachments, Links, Writing
+}
+
 @Test
 private class EditorApplicationWindowTests {
     @Test
+    fun writingAndExportingInTheCenteredWorkspace() {
+        runEditorProbe(EditorProbeScenario.Writing)
+    }
+    @Test
+    fun openingRelativeLinksReusesDocumentsAndPositionsChineseAnchors() {
+        runEditorProbe(EditorProbeScenario.Links)
+    }
+    @Test
     fun openingFilesReusesOnlyUnchangedUntitledWindows() {
-        runEditorProbe(true)
+        runEditorProbe(EditorProbeScenario.Reuse)
+    }
+    @Test
+    fun droppingFilesAndPastingASystemImageInsertsSavedAttachments() {
+        runEditorProbe(EditorProbeScenario.Attachments)
+    }
+    @Test
+    fun typingMarkdownThroughAppKitAndChineseComposition() {
+        runEditorProbe(EditorProbeScenario.Typing)
     }
     @Test
     fun formattingMenusToolbarAndWrappingFollowTheActivePane() {
-        runEditorProbe(false)
+        runEditorProbe(EditorProbeScenario.Formatting)
     }
 }
 
-private fun runEditorProbe(reuse: Boolean) {
+private fun runEditorProbe(scenario: EditorProbeScenario) {
     val directory = createTempDirectory(prefix = "markdown-application-test-")
     try {
         multiThreadExecutor {
             workers = 1;
             blocking { threads = 1 }
-        }.use {
-            workers -> EditorApplication(
-                workers,
-                [],
-                None,
-                Some(directory.resolve(Path.fromString("recent.json")))
-            ).use {
-                documents ->
-                val probe = EditorFeatureProbe(documents, directory, reuse)
-                try {
-                    context(ThemeSource(editorTheme())) {
-                        UiHost(
-                            onRootError = { _, error -> documents.fail(error) },
-                            onApplicationError = { error -> documents.fail(error) }
-                        ) {
-                            host, active, event ->
-                            documents.event(host, active, event)
-                            probe.event(active, event)
-                        }.use { host -> Application().run(host) }
-                    }
-                    documents.rethrowFailure()
-                    assertTrue(probe.finished)
-                } finally {
-                    probe.close()
-                }
-            }
         }
+            .use { workers ->
+                EditorApplication(
+                    workers,
+                    [MarkdownFileImageRenderer()],
+                    None,
+                    Some(directory.resolve(Path.fromString("recent.json")))
+                )
+                    .use { documents ->
+                        val probe = EditorFeatureProbe(documents, directory, scenario)
+                        try {
+                            context(ThemeSource(editorTheme())) {
+                                UiHost(
+                                    onRootError = { _, error -> documents.fail(error) },
+                                    onApplicationError = { error -> documents.fail(error) }
+                                ) { host, active, event ->
+                                    documents.event(host, active, event)
+                                    probe.event(active, event)
+                                }
+                                    .use { host -> Application().run(host) }
+                            }
+                            documents.rethrowFailure()
+                            assertTrue(probe.finished)
+                        } finally {
+                            probe.close()
+                        }
+                    }
+            }
     } finally {
         directory.deleteRecursively()
     }
@@ -65,8 +86,11 @@ private fun runEditorProbe(reuse: Boolean) {
 internal class EditorFeatureProbe(
     val documents: EditorApplication,
     val directory: Path,
-    val reuse: Boolean
-): Closeable {
+    val scenario: EditorProbeScenario
+) : Closeable {
+    var clipboard: Ptr<Unit>? = None
+    var images: MarkdownImageLease? = None
+    var imageRequests: Array<MarkdownImageRequest> = []
     var phase = 0
     var finished = false
     var pending = false
@@ -93,52 +117,71 @@ internal class EditorFeatureProbe(
                 {
                     nativeObserveMarkdownMenus()
                 }
-                window.createDeadline {
-                    fail(
-                        Some(
-                            "Markdown application timeout at " +
-                                phase.toString() +
-                                ", windows=" +
-                                documents.windows.size.toString()
+                window
+                    .createDeadline {
+                        fail(
+                            Some(
+                                "Markdown application timeout at " +
+                                    phase.toString() +
+                                    ", windows=" +
+                                    documents.windows.size.toString()
+                            )
                         )
-                    )
-                }.schedule(MonotonicTimeSource.now() + Duration.seconds(60L))
+                    }
+                    .schedule(MonotonicTimeSource.now() + Duration.seconds(60L))
             }
+
             case AboutToWait -> {
                 if (!pending && ready()) {
                     pending = true
-                    active.proxy().post {
-                        app ->
-                        pending = false
-                        if (ready()) {
-                            if (reuse)
-                                editorReuseStep(this, app)
-                            else
-                                editorFeatureStep(this, app)
+                    active
+                        .proxy()
+                        .post { app ->
+                            pending = false
+                            if (ready()) {
+                                when (scenario) {
+                                    case Writing -> editorWritingStep(this, app)
+                                    case Links -> editorLinkStep(this, app)
+                                    case Attachments -> editorAttachmentStep(this, app)
+                                    case Typing -> editorTypingStep(this, app)
+                                    case Reuse -> editorReuseStep(this, app)
+                                    case Formatting -> editorFeatureStep(this, app)
+                                }
+                            }
                         }
-                    }
                 }
             }
+
             else -> Unit
         }
     }
 
     private fun ready(): Boolean {
-        if (finished || documents.windows.size == 0L)
-            return false
+        if (finished || documents.windows.size == 0L) return false
         for (session in documents.windows) {
             val owner = session.root ?: return false
             if (owner.parser.current?.snapshot?.revision != Some(owner.editor.snapshot.revision))
                 return false
         }
-        return reuse ||
+        if (scenario == EditorProbeScenario.Attachments && phase == 2) {
+            @Unsafe {
+                return nativeFileDropResult() != -100
+            }
+        }
+        if (scenario == EditorProbeScenario.Attachments && phase >= 4) return true
+        if (scenario == EditorProbeScenario.Writing && phase == 4) return !root.files.isPending
+        if (scenario == EditorProbeScenario.Writing && phase == 5) return true
+        return scenario ==
+            EditorProbeScenario.Links ||
+            scenario ==
+            EditorProbeScenario.Reuse ||
             (
                 window.isFocused &&
                     !window.isOccluded &&
                     !frames!!.snapshot().required &&
                     frames!!.snapshot().presentations >
                     beforeFrame &&
-                    editorFeatureReady(this)
+                    (scenario != EditorProbeScenario.Formatting || editorFeatureReady(this))
             )
     }
 
@@ -156,8 +199,13 @@ internal class EditorFeatureProbe(
     public override fun close() {
         @Unsafe
         {
+            when (clipboard) {
+                case Some(val saved) -> restoreNativeClipboard(saved);
+                case None -> Unit
+            }
             nativeCloseMarkdownMenus()
         }
+        images?.close()
         frames?.close()
     }
 }

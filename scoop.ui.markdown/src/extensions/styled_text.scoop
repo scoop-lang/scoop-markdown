@@ -1,0 +1,25 @@
+package scoop.ui.markdown
+
+import scoop.graphics.Color
+import scoop.markdown.*
+
+public struct MarkdownInlineTextStyle(
+    val foreground: Color? = None,
+    val background: Color? = None,
+    val strong: Boolean = false,
+    val emphasis: Boolean = false
+)
+
+public object MarkdownHighlightPresenter : MarkdownExtensionPresenter {
+    public override val name: String = "highlight"
+    public override fun presentInline(span: MarkdownExtensionSpan): MarkdownInlinePresentation =
+        when (span.node.content) {
+            case MarkdownContent.Extension(val value) ->
+                MarkdownInlinePresentation
+                    .StyledText(
+                        value.body,
+                        MarkdownInlineTextStyle(background = Some(Color(1.0, 0.89, 0.42, 0.65)))
+                    )
+            else -> MarkdownInlinePresentation.Native
+        }
+}

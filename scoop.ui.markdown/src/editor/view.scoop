@@ -17,7 +17,7 @@ internal class MdEditorProps(
     val options: MarkdownEditorOptions,
     val fonts: FontCollection?,
     val changed: (MarkdownChange) -> Unit,
-    val openLink: (String) -> Unit,
+    val openLink: (MarkdownLinkRequest) -> Unit,
     val source: ((MarkdownRange) -> Unit)?,
     val images: MarkdownImageController?,
     val documentUri: String,
@@ -35,7 +35,7 @@ public fun markdownEditor(
     options: MarkdownEditorOptions = MarkdownEditorOptions(),
     fonts: FontCollection? = None,
     onChanged: (MarkdownChange) -> Unit = { _ -> Unit },
-    onOpenLink: (String) -> Unit = { _ -> Unit },
+    onOpenLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit },
     onSource: ((MarkdownRange) -> Unit)? = None,
     images: MarkdownImageController? = None,
     documentUri: String = "",
@@ -47,22 +47,27 @@ public fun markdownEditor(
     if (state.editor !== controller.editor)
         throw IllegalArgumentException(Some("Markdown editor and parser must share the same state"))
     when (search) {
-        case Some(val value) -> if (value.view !== state)
-            throw IllegalArgumentException(Some("Markdown search must belong to this view state"))
+        case Some(val value) ->
+            if (value.view !== state)
+                throw IllegalArgumentException(
+                    Some("Markdown search must belong to this view state")
+                )
         case None -> Unit
     }
     when (navigation) {
-        case Some(val value) -> if (value.view !== state || value.parser !== controller)
-            throw IllegalArgumentException(
-                Some("Markdown navigation must belong to this view and parser")
-            )
+        case Some(val value) ->
+            if (value.view !== state || value.parser !== controller)
+                throw IllegalArgumentException(
+                    Some("Markdown navigation must belong to this view and parser")
+                )
         case None -> Unit
     }
     when (folding) {
-        case Some(val value) -> if (value.view !== state || value.parser !== controller)
-            throw IllegalArgumentException(
-                Some("Markdown folding must belong to this view and parser")
-            )
+        case Some(val value) ->
+            if (value.view !== state || value.parser !== controller)
+                throw IllegalArgumentException(
+                    Some("Markdown folding must belong to this view and parser")
+                )
         case None -> Unit
     }
     return component(
@@ -88,9 +93,10 @@ public fun markdownEditor(
 
 private class MdEditorShellProps(val input: MdEditorProps, val mount: MdEditorMount)
 
-private class MdEditorComponent(val props: Props<MdEditorProps>, scope: ComponentScope): Component(
-    scope
-) {
+private class MdEditorComponent(val props: Props<MdEditorProps>, scope: ComponentScope) :
+    Component(
+        scope
+    ) {
     private var mountedState = props.value.state
     private var mount = MdEditorMount(props.value)
     private var generation = 0L
@@ -107,76 +113,72 @@ private class MdEditorComponent(val props: Props<MdEditorProps>, scope: Componen
         val mode = state.mode
         val rightReadOnly = state.rightReadOnly
         state.synchronizeScroll
-        val searchResult =
-            if (input.search?.isVisible == Some(true))
-                input.search?.current ?: None
-            else
-                None
-        val panes =
-            resizable(state.sizes.binding()) {
-                withHandle = true
-                clip = true
-                if (mode != MarkdownEditorMode.Wysiwyg)
-                    panel(
-                        mdSourcePaneKey,
-                        mdSourceEditor(
-                            MdSourceProps(
-                                state.editor,
-                                input.sourceStyle,
-                                input.options.sourceOptions(),
-                                input.fonts,
-                                FocusOptions(
-                                    handle = Some(state.sourceFocus),
-                                    visibility = FocusVisibility.Always
-                                ),
-                                { _ -> Unit },
-                                Some(owner),
-                                highlights = input.controller.current?.sourceHighlights,
-                                searchResult = searchResult,
-                                folding = input.folding,
-                                syntax = input.controller.current?.sourceSyntax
-                            )
+        val searchResult = if (input.search?.isVisible == Some(true))
+            input.search?.current ?: None
+        else
+            None
+        val panes = resizable(state.sizes.binding()) {
+            withHandle = true
+            clip = true
+            if (mode != MarkdownEditorMode.Wysiwyg)
+                panel(
+                    mdSourcePaneKey,
+                    mdSourceEditor(
+                        MdSourceProps(
+                            state.editor,
+                            input.sourceStyle,
+                            input.options.sourceOptions(),
+                            input.fonts,
+                            FocusOptions(
+                                handle = Some(state.sourceFocus),
+                                visibility = FocusVisibility.Always
+                            ),
+                            { _ -> Unit },
+                            Some(owner),
+                            highlights = input.controller.current?.sourceHighlights,
+                            searchResult = searchResult,
+                            folding = input.folding,
+                            syntax = input.controller.current?.sourceSyntax
                         )
-                    ) {
-                        minimum =
-                            if (mode == MarkdownEditorMode.SideBySide)
-                                input.options.sourceMinimum
-                            else
-                                0.0
-                    }
-                if (mode != MarkdownEditorMode.Source)
-                    panel(
-                        mdRichPaneKey,
-                        mdRichEditor(
-                            MdRichProps(
-                                input.controller,
-                                input.richStyle,
-                                input.options.rich,
-                                input.options.readOnly ||
-                                    (mode == MarkdownEditorMode.SideBySide && rightReadOnly),
-                                input.fonts,
-                                FocusOptions(
-                                    handle = Some(state.richFocus),
-                                    visibility = FocusVisibility.Always
-                                ),
-                                { _ -> Unit },
-                                input.openLink,
-                                input.source,
-                                input.images,
-                                input.documentUri,
-                                Some(owner),
-                                searchResult,
-                                input.folding
-                            )
+                    )
+                ) {
+                    minimum = if (mode == MarkdownEditorMode.SideBySide)
+                        input.options.sourceMinimum
+                    else
+                        0.0
+                }
+            if (mode != MarkdownEditorMode.Source)
+                panel(
+                    mdRichPaneKey,
+                    mdRichEditor(
+                        MdRichProps(
+                            input.controller,
+                            input.richStyle,
+                            input.options.rich,
+                            input.options.readOnly ||
+                                (mode == MarkdownEditorMode.SideBySide && rightReadOnly),
+                            input.fonts,
+                            FocusOptions(
+                                handle = Some(state.richFocus),
+                                visibility = FocusVisibility.Always
+                            ),
+                            { _ -> Unit },
+                            input.openLink,
+                            input.source,
+                            input.images,
+                            input.documentUri,
+                            Some(owner),
+                            searchResult,
+                            input.folding
                         )
-                    ) {
-                        minimum =
-                            if (mode == MarkdownEditorMode.SideBySide)
-                                input.options.richMinimum
-                            else
-                                0.0
-                    }
-            }
+                    )
+                ) {
+                    minimum = if (mode == MarkdownEditorMode.SideBySide)
+                        input.options.richMinimum
+                    else
+                        0.0
+                }
+        }
         return element(
             MdEditorShellProps(input, owner),
             { current, childScope -> MdEditorShell(current, childScope) },
@@ -186,9 +188,8 @@ private class MdEditorComponent(val props: Props<MdEditorProps>, scope: Componen
     }
 }
 
-private class MdEditorShell(val props: Props<MdEditorShellProps>, scope: ComponentScope): Element<
-    Unit
->(scope) {
+private class MdEditorShell(val props: Props<MdEditorShellProps>, scope: ComponentScope) :
+    Element<Unit>(scope) {
     private val shortcuts = scope.resource { ShortcutScope(scope.input) }
     public override fun onMount() {
         update()

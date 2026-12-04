@@ -18,10 +18,15 @@ public class MarkdownSearchController public constructor(
     public val view: MarkdownEditorViewState,
     private val executor: CoroutineExecutor,
     proxy: ApplicationProxy
-): Closeable {
+) : Closeable {
     private val storage = state<MarkdownSearchState>(MarkdownSearchState.Idle)
     private val settings = state(MarkdownSearchQuery(""))
     private val opened = state(false)
+    private val chosenScope = state(MarkdownSearchScope.Source)
+    private val detected = MarkdownParseOptions()
+    internal var boundParser: MarkdownParseController? = None
+    internal var visibleMatches: MdVisibleMatches? = None
+    public val scope: MarkdownSearchScope get() = chosenScope.value
     private val replacing = state(false)
     private val picked = state<Long?>(None)
     private var closed = false
@@ -41,41 +46,37 @@ public class MarkdownSearchController public constructor(
     public val status: MarkdownSearchState get() = storage.value
     public val isVisible: Boolean get() = opened.value
     public val replacementVisible: Boolean get() = replacing.value
-    public val isClosed: Boolean get() {
-        storage.value;
-        return closed
-    }
-    public val current: MarkdownSearchResult? get() =
-        when (storage.value) {
-            case MarkdownSearchState.Ready(val value) -> if (
-                !editor.isClosed && value.snapshot === editor.snapshot
-            )
-                Some(value)
-            else
-                None
+    public val isClosed: Boolean
+        get() {
+            storage.value;
+            return closed
+        }
+    public val current: MarkdownSearchResult?
+        get() = when (storage.value) {
+            case MarkdownSearchState.Ready(val value) ->
+                if (!editor.isClosed && value.snapshot === editor.snapshot) Some(value) else None
             else -> None
         }
-    public val currentIndex: Long? get() {
-        val result = current ?: return None
-        val index = picked.value ?: return None
-        return if (index < result.count && result[index] == editor.selection.range)
-            Some(index)
-        else
-            None
-    }
+    public val currentIndex: Long?
+        get() {
+            val result = current ?: return None
+            val index = picked.value ?: return None
+            return if (index < result.count && result[index] == editor.selection.range)
+                Some(index)
+            else
+                None
+        }
     public val canReplace: Boolean get() = mdSearchCanReplace(this)
 
     public fun configure(query: MarkdownSearchQuery, selectFirst: Boolean = false) {
         checkOpen()
-        if (queryInput.text != query.text)
-            queryInput.replaceAll(query.text)
-        if (
-            query ==
-                settings.value &&
-                when (status) {
-                    case MarkdownSearchState.Idle -> false;
-                    else -> true
-                }
+        if (queryInput.text != query.text) queryInput.replaceAll(query.text)
+        if (query ==
+            settings.value &&
+            when (status) {
+                case MarkdownSearchState.Idle -> false;
+                else -> true
+            }
         ) {
             return
         }
@@ -89,20 +90,40 @@ public class MarkdownSearchController public constructor(
         )
     }
 
+    public fun setScope(value: MarkdownSearchScope) {
+        checkOpen()
+        if (replacementVisible && value == MarkdownSearchScope.Visible) return
+        if (chosenScope.value != value) {
+            chosenScope.value = value
+            request(Some(MdSearchIntent(MarkdownPosition(editor.selection.range.start), false)))
+        }
+    }
+
     public fun show(replace: Boolean = false) {
         checkOpen()
         editor.acceptComposition()
+        val opening = !opened.value
         opened.value = true
         replacing.value = replace
+        if (opening || replace) {
+            val source = replace ||
+                view.mode ==
+                MarkdownEditorMode.Source ||
+                (
+                    view.mode ==
+                        MarkdownEditorMode.SideBySide &&
+                        view.activePane ==
+                        MarkdownEditorPane.Source
+                )
+            setScope(if (source) MarkdownSearchScope.Source else MarkdownSearchScope.Visible)
+        }
         queryInput.setSelection(Utf8Selection(0L, queryInput.text.byteLength))
         focusRequested = true
-        if (
-            when (current) {
-                case None -> true;
-                else -> false
-            }
-        )
-            request(None)
+        when (status) {
+            case MarkdownSearchState.Idle -> request(None)
+            case MarkdownSearchState.Failed(_, _, _) -> request(None)
+            else -> Unit
+        }
         requestFieldFocus()
     }
 
@@ -118,30 +139,23 @@ public class MarkdownSearchController public constructor(
         val result = current
         when (result) {
             case Some(val value) -> {
-                if (value.count == 0L)
-                    return false
+                if (value.count == 0L) return false
                 val index = currentIndex
-                val next =
-                    when (index) {
-                        case Some(val at) -> if (backwards) {
-                            if (at == 0L)
-                                value.count - 1L
-                            else
-                                at - 1L
+                val next = when (index) {
+                    case Some(val at) ->
+                        if (backwards) {
+                            if (at == 0L) value.count - 1L else at - 1L
                         } else {
-                            if (at + 1L == value.count)
-                                0L
-                            else
-                                at + 1L
+                            if (at + 1L == value.count) 0L else at + 1L
                         }
-                        case None -> value.next(editor.selection.cursor, backwards)!!
-                    }
+                    case None -> value.next(editor.selection.cursor, backwards)!!
+                }
                 select(value, next)
                 return true
             }
+
             case None -> {
-                if (query.text == "")
-                    return false
+                if (query.text == "") return false
                 request(Some(MdSearchIntent(editor.selection.cursor, backwards)))
                 return true
             }
@@ -151,8 +165,11 @@ public class MarkdownSearchController public constructor(
     public fun replaceCurrent(text: String, template: Boolean = false): Boolean =
         mdReplaceSearchCurrent(this, text, template)
 
-    public fun replaceAll(text: String, template: Boolean = false): Boolean =
-        mdReplaceSearchAll(this, text, template)
+    public fun replaceAll(text: String, template: Boolean = false): Boolean = mdReplaceSearchAll(
+        this,
+        text,
+        template
+    )
 
     internal fun requestFieldFocus() {
         if (focusRequested && queryFocus.isAttached && queryFocus.requestFocus())
@@ -161,24 +178,27 @@ public class MarkdownSearchController public constructor(
 
     internal fun select(result: MarkdownSearchResult, index: Long) {
         val range = result[index]
-        editor.setSelection(
-            MarkdownSelection(MarkdownPosition(range.start), MarkdownPosition(range.end))
-        )
+        editor
+            .setSelection(
+                MarkdownSelection(MarkdownPosition(range.start), MarkdownPosition(range.end))
+            )
         picked.value = Some(index)
         mdRevealEditorPosition(view, MarkdownPosition(range.start))
     }
 
     internal fun afterReplace(position: MarkdownPosition) {
         when (current) {
-            case Some(val value) -> when (value.next(position)) {
-                case Some(val at) -> select(value, at)
-                case None -> Unit
-            }
-            case None -> when (status) {
-                case MarkdownSearchState.Pending(_, _) -> intent =
-                    Some(MdSearchIntent(position, false))
-                else -> request(Some(MdSearchIntent(position, false)))
-            }
+            case Some(val value) ->
+                when (value.next(position)) {
+                    case Some(val at) -> select(value, at)
+                    case None -> Unit
+                }
+            case None ->
+                when (status) {
+                    case MarkdownSearchState.Pending(_, _) ->
+                        intent = Some(MdSearchIntent(position, false))
+                    else -> request(Some(MdSearchIntent(position, false)))
+                }
         }
     }
 
@@ -195,7 +215,18 @@ public class MarkdownSearchController public constructor(
     }
 
     private fun request(navigate: MdSearchIntent?) {
-        val request = MdSearchRequest(editor.snapshot, query)
+        visibleMatches = None
+        val current = boundParser?.current ?: None
+        val request = MdSearchRequest(
+            editor.snapshot,
+            query,
+            scope,
+            when (current) {
+                case Some(val model) -> if (model.snapshot === editor.snapshot) current else None
+                case None -> None
+            },
+            boundParser?.options ?: detected
+        )
         requested = Some(request)
         intent = navigate
         picked.value = None
@@ -205,8 +236,7 @@ public class MarkdownSearchController public constructor(
             return
         }
         storage.value = MarkdownSearchState.Pending(request.snapshot, request.query)
-        if (!queue.submit(request))
-            return
+        if (!queue.submit(request)) return
         try {
             val task = executor.registerTask(None)
             try {
@@ -223,52 +253,52 @@ public class MarkdownSearchController public constructor(
 
     private fun deliver() {
         storage.checkMutation()
-        if (closed)
-            return
+        if (closed) return
         if (editor.isClosed) {
             close();
             return
         }
         val completion = queue.receive() ?: return
         val active = requested ?: return
-        if (
-            completion.request !==
-                active ||
-                editor.snapshot !==
-                active.snapshot ||
-                query !=
-                active.query
+        if (completion.request !==
+            active ||
+            editor.snapshot !==
+            active.snapshot ||
+            query !=
+            active.query
         )
             return
         val navigation = intent
         intent = None
         when (completion.outcome) {
-            case MdSearchOutcome.Success(val result) -> {
+            case MdSearchOutcome.Success(val findings) -> {
+                val result = findings.source
+                visibleMatches = findings.visible
                 storage.value = MarkdownSearchState.Ready(result)
                 when (navigation) {
-                    case Some(val value) -> when (result.next(value.position, value.backwards)) {
-                        case Some(val at) -> select(result, at)
-                        case None -> Unit
-                    }
+                    case Some(val value) ->
+                        when (result.next(value.position, value.backwards)) {
+                            case Some(val at) -> select(result, at)
+                            case None -> Unit
+                        }
                     case None -> Unit
                 }
             }
-            case MdSearchOutcome.Failure(val failure) -> storage.value =
-                MarkdownSearchState.Failed(active.snapshot, active.query, failure)
+
+            case MdSearchOutcome.Failure(val failure) ->
+                storage.value = MarkdownSearchState.Failed(active.snapshot, active.query, failure)
         }
     }
 
     internal fun checkOpen() {
         storage.checkMutation()
-        if (closed)
-            throw IllegalStateException(Some("Markdown search controller is closed"))
+        if (closed) throw IllegalStateException(Some("Markdown search controller is closed"))
         editor.checkEdit()
     }
 
     public override fun close() {
         storage.checkMutation()
-        if (closed)
-            return
+        if (closed) return
         closed = true
         subscription.close()
         requested = None

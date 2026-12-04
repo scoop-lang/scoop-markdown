@@ -317,3 +317,14 @@ prepareReplace(index, text, template) 和 prepareReplaceAll(text, template) 返�
 ## 15. 后续结构与处理
 
 后续结构修改与跨修改的节点身份复用继续按设计增补。普通解析结果里的身份不构成跨独立解析的匹配猜测。保存、修改与解析各自有明确边界，parse 不成为读取快照或源码输入的隐式副作用；公式与 Mermaid 的图像工具不参与 headless 文档的解析／生成合法性。
+
+当光标恰在段末行内强调、粗体、删除线或代码的闭合标记之后，`inlineContentAt` 及 `textContent` 仍返回该段的可编辑正文。`MarkdownInlineContent.isAfterClosingDelimiter` 可区分在标记之后继续键入与在样式正文末尾继续键入。
+
+只读投影的匹配可映射到文稿坐标以便导航；该结果仅定位，源码替换必须基于对原文执行的查询。显式注册的 `MarkdownHighlightExtension` 将同一行的 `==正文==` 解析为有来源映射的行内扩展。
+
+
+### HTML 输出与显式格式化
+
+`ParsedMarkdown.writeHtmlTo(TextWriter, MarkdownHtmlOptions)` 导出 HTML 片段，`toHtml` 返回同样的字符串。应用可传入原始或展开后的解析结果。普通文字和属性采用 HTML 转义，原始 HTML 默认作为文字；`preserveRawHtml` 显式保留标签。`headingAnchors` 默认写出导航索引的标题 ID，脚注定义与重复引用使用同一组导航 ID。图片和链接可通过目标 URI 转换函数重定位。未知扩展输出可读的转义源码。
+
+`ParsedMarkdown.format(MarkdownWriteOptions)` 返回针对当前快照的一项修改。仅显式格式化时规范无序列表符、列表项续行缩进、结构行换行及末尾换行。原始 HTML、代码、front matter 和未知扩展的原有正文按字节保留。格式化不得把相邻不同列表合并，也不得改变紧／松列表、硬换行和引用定义；再次格式化产生零修改。

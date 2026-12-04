@@ -13,7 +13,7 @@ internal class MdRichProps(
     val fonts: FontCollection?,
     val focus: FocusOptions,
     val changed: (MarkdownChange) -> Unit,
-    val openLink: (String) -> Unit,
+    val openLink: (MarkdownLinkRequest) -> Unit,
     val source: ((MarkdownRange) -> Unit)?,
     val images: MarkdownImageController?,
     val documentUri: String,
@@ -30,37 +30,39 @@ public fun markdownRichEditor(
     fonts: FontCollection? = None,
     focus: FocusOptions = FocusOptions(),
     onChanged: (MarkdownChange) -> Unit = { _ -> Unit },
-    onOpenLink: (String) -> Unit = { _ -> Unit },
+    onOpenLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit },
     onSource: ((MarkdownRange) -> Unit)? = None,
     images: MarkdownImageController? = None,
     documentUri: String = "",
     searchResult: MarkdownSearchResult? = None,
     folding: MarkdownFoldingController? = None
-): View =
-    mdRichEditor(
-        MdRichProps(
-            controller,
-            style,
-            options,
-            readOnly,
-            fonts,
-            focus,
-            onChanged,
-            onOpenLink,
-            onSource,
-            images,
-            documentUri,
-            searchResult = searchResult,
-            folding = folding
-        )
+): View = mdRichEditor(
+    MdRichProps(
+        controller,
+        style,
+        options,
+        readOnly,
+        fonts,
+        focus,
+        onChanged,
+        onOpenLink,
+        onSource,
+        images,
+        documentUri,
+        searchResult = searchResult,
+        folding = folding
     )
+)
 
-internal fun mdRichEditor(props: MdRichProps): View =
-    component(props, { input, scope -> MdRichComponent(input, scope) })
+internal fun mdRichEditor(props: MdRichProps): View = component(
+    props,
+    { input, scope -> MdRichComponent(input, scope) }
+)
 
-private class MdRichComponent(val props: Props<MdRichProps>, scope: ComponentScope): Component(
-    scope
-) {
+private class MdRichComponent(val props: Props<MdRichProps>, scope: ComponentScope) :
+    Component(
+        scope
+    ) {
     private val source = MdRichSourceSession()
     public override fun render(): View {
         val session = source
@@ -70,16 +72,14 @@ private class MdRichComponent(val props: Props<MdRichProps>, scope: ComponentSco
         input.controller.editor.markedRange
         val folds = input.folding?.projection
         val current = source.current.value
-        val local =
-            when (current) {
-                case Some(val value) -> if (
-                    value.editor === input.controller.editor && value.range != None
-                )
+        val local = when (current) {
+            case Some(val value) ->
+                if (value.editor === input.controller.editor && value.range != None)
                     Some(value)
                 else
                     None
-                case None -> None
-            }
+            case None -> None
+        }
         val content = element(input, { value, mount -> MdRichElement(value, mount, source) })
         return column {
             alignment = CrossAlignment.Stretch
@@ -102,10 +102,10 @@ private class MdRichElement(
     val props: Props<MdRichProps>,
     scope: ComponentScope,
     val source: MdRichSourceSession
-): Element<MarkdownPreviewMeasurement>(scope) {
+) : Element<MarkdownPreviewMeasurement>(scope) {
     private val defaults = MarkdownPreviewStyle()
-    private val host =
-        scope.resource {
+    private val host = scope
+        .resource {
             MarkdownRichHost(
                 scope,
                 props.value.controller,
@@ -127,40 +127,40 @@ private class MdRichElement(
         source.bind(value.controller.editor, value.controller.current)
         val requestedFocus = value.focus
         source.returnFocus = requestedFocus.handle ?: source.richFocus
-        host.update(
-            value.controller,
-            value.style ?: defaults,
-            value.options,
-            value.readOnly,
-            FocusOptions(
-                Some(source.returnFocus),
-                requestedFocus.tabStop,
-                requestedFocus.order,
-                requestedFocus.visibility
-            ),
-            value.fonts,
-            value.changed,
-            value.openLink,
-            Some {
-                range ->
-                value.folding?.reveal(MarkdownPosition(range.start))
-                value.folding?.reveal(MarkdownPosition(range.end))
-                when (value.source) {
-                    case Some(val handler) -> handler(range)
-                    case None -> {
-                        host.editSource(range);
-                        Unit
+        host
+            .update(
+                value.controller,
+                value.style ?: defaults,
+                value.options,
+                value.readOnly,
+                FocusOptions(
+                    Some(source.returnFocus),
+                    requestedFocus.tabStop,
+                    requestedFocus.order,
+                    requestedFocus.visibility
+                ),
+                value.fonts,
+                value.changed,
+                value.openLink,
+                Some { range ->
+                    value.folding?.reveal(MarkdownPosition(range.start))
+                    value.folding?.reveal(MarkdownPosition(range.end))
+                    when (value.source) {
+                        case Some(val handler) -> handler(range)
+
+                        case None -> {
+                            host.editSource(range);
+                            Unit
+                        }
                     }
-                }
-            },
-            value.images,
-            value.documentUri,
-            value.searchResult,
-            value.folding
-        )
+                },
+                value.images,
+                value.documentUri,
+                value.searchResult,
+                value.folding
+            )
         value.mount?.attach(host.preview)
-        if (!value.controller.isClosed)
-            value.controller.start()
+        if (!value.controller.isClosed) value.controller.start()
         return UiInvalidation.Layout
     }
     public override fun onUnmount() {

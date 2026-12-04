@@ -11,7 +11,7 @@ private class MdPreviewProps(
     val options: MarkdownPreviewOptions,
     val fonts: FontCollection?,
     val focus: FocusOptions,
-    val openLink: (String) -> Unit,
+    val openLink: (MarkdownLinkRequest) -> Unit,
     val source: (MarkdownRange) -> Unit,
     val images: MarkdownImageController?,
     val documentUri: String,
@@ -25,34 +25,33 @@ public fun markdownPreview(
     options: MarkdownPreviewOptions = MarkdownPreviewOptions(),
     fonts: FontCollection? = None,
     focus: FocusOptions = FocusOptions(),
-    onOpenLink: (String) -> Unit = { _ -> Unit },
+    onOpenLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit },
     onSource: (MarkdownRange) -> Unit = { _ -> Unit },
     images: MarkdownImageController? = None,
     documentUri: String = "",
     searchResult: MarkdownSearchResult? = None,
     folding: MarkdownFoldingController? = None
-): View =
-    component(
-        MdPreviewProps(
-            controller,
-            style,
-            options,
-            fonts,
-            focus,
-            onOpenLink,
-            onSource,
-            images,
-            documentUri,
-            searchResult,
-            folding
-        ),
-        { props, scope -> MdPreviewComponent(props, scope) }
-    )
+): View = component(
+    MdPreviewProps(
+        controller,
+        style,
+        options,
+        fonts,
+        focus,
+        onOpenLink,
+        onSource,
+        images,
+        documentUri,
+        searchResult,
+        folding
+    ),
+    { props, scope -> MdPreviewComponent(props, scope) }
+)
 
 private class MdPreviewComponent(
     val props: Props<MdPreviewProps>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     public override fun render(): View {
         props.value.controller.status
         props.value.controller.editor.selection
@@ -61,12 +60,11 @@ private class MdPreviewComponent(
     }
 }
 
-private class MdPreviewElement(val props: Props<MdPreviewProps>, scope: ComponentScope): Element<
-    MarkdownPreviewMeasurement
->(scope) {
+private class MdPreviewElement(val props: Props<MdPreviewProps>, scope: ComponentScope) :
+    Element<MarkdownPreviewMeasurement>(scope) {
     private val defaults = MarkdownPreviewStyle()
-    private val host =
-        scope.resource {
+    private val host = scope
+        .resource {
             MarkdownPreviewHost(
                 scope,
                 props.value.controller,
@@ -80,21 +78,21 @@ private class MdPreviewElement(val props: Props<MdPreviewProps>, scope: Componen
     }
     public override fun update(): UiInvalidation {
         val input = props.value
-        host.update(
-            input.controller,
-            input.style ?: defaults,
-            input.options,
-            input.focus,
-            input.fonts,
-            input.openLink,
-            input.source,
-            input.images,
-            input.documentUri,
-            input.searchResult,
-            input.folding
-        )
-        if (!input.controller.isClosed)
-            input.controller.start()
+        host
+            .update(
+                input.controller,
+                input.style ?: defaults,
+                input.options,
+                input.focus,
+                input.fonts,
+                input.openLink,
+                input.source,
+                input.images,
+                input.documentUri,
+                input.searchResult,
+                input.folding
+            )
+        if (!input.controller.isClosed) input.controller.start()
         return UiInvalidation.Layout
     }
     public override fun measure(context: MeasureContext, constraints: Constraints): LayoutResult<

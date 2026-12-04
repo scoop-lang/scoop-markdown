@@ -15,12 +15,15 @@ private class MdSearchBarProps(val controller: MarkdownSearchController, val fon
 public fun markdownSearchBar(
     controller: MarkdownSearchController,
     fonts: FontCollection? = None
-): View =
-    component(MdSearchBarProps(controller, fonts), { props, scope -> MdSearchBar(props, scope) })
+): View = component(
+    MdSearchBarProps(controller, fonts),
+    { props, scope -> MdSearchBar(props, scope) }
+)
 
-private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentScope): Component(
-    scope
-) {
+private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentScope) :
+    Component(
+        scope
+    ) {
     private fun option(label: String, selected: Boolean, query: MarkdownSearchQuery): View {
         val options = props.value
         return button(
@@ -31,11 +34,7 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
             }
         ) {
             size = ButtonSize.Sm
-            variant =
-                if (selected)
-                    ButtonVariant.Secondary
-                else
-                    ButtonVariant.Ghost
+            variant = if (selected) ButtonVariant.Secondary else ButtonVariant.Ghost
             fonts = options.fonts
         }
     }
@@ -44,16 +43,15 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
         val search = props.value.controller
         search.message.value = ""
         try {
-            val changed =
-                if (all)
-                    search.replaceAll(search.replacementInput.text, search.query.regularExpression)
-                else
-                    search.replaceCurrent(
+            val changed = if (all)
+                search.replaceAll(search.replacementInput.text, search.query.regularExpression)
+            else
+                search
+                    .replaceCurrent(
                         search.replacementInput.text,
                         search.query.regularExpression
                     )
-            if (!changed)
-                search.message.value = "Select a current match in an editable pane."
+            if (!changed) search.message.value = "Select a current match in an editable pane."
         } catch (failure: IllegalArgumentException) {
             search.message.value = failure.message ?: "Invalid replacement."
         }
@@ -64,105 +62,123 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
         val options = props.value
         val search = options.controller
         val query = search.query
-        val error =
-            when (search.status) {
-                case MarkdownSearchState.Failed(_, _, val failure) -> when (failure as? Exception) {
+        val error = when (search.status) {
+            case MarkdownSearchState.Failed(_, _, val failure) ->
+                when (failure as? Exception) {
                     case Some(val value) -> value.message ?: "Search failed."
                     case None -> "Search failed."
                 }
-                else -> search.message.value
-            }
-        val content =
-            column {
-                alignment = CrossAlignment.Stretch
-                spacing = 4.0
-                if (!search.isVisible) {
-                    row {
-                        spacing = 4.0
-                        button("Find", { search.show() }) {
-                            enabled = !search.isClosed;
-                            size = ButtonSize.Sm;
-                            fonts = options.fonts
-                        }
-                        button("Replace", { search.show(true) }) {
-                            enabled = !search.isClosed;
-                            size = ButtonSize.Sm;
-                            fonts = options.fonts
-                        }
+            else -> search.message.value
+        }
+        val content = column {
+            alignment = CrossAlignment.Stretch
+            spacing = 4.0
+            if (!search.isVisible) {
+                row {
+                    spacing = 4.0
+                    button("Find", { search.show() }) {
+                        enabled = !search.isClosed;
+                        size = ButtonSize.Sm;
+                        fonts = options.fonts
                     }
-                } else {
-                    row {
-                        spacing = 4.0
-                        alignment = CrossAlignment.Center
-                        item(
-                            searchInput(search.queryInput) {
-                                placeholder = "Find in Markdown"
-                                fonts = options.fonts
-                                invalid =
-                                    when (search.status) {
-                                        case MarkdownSearchState.Failed(_, _, _) -> true
-                                        else -> false
-                                    }
-                                focus = FocusOptions(Some(search.queryFocus))
-                                onEdited =
-                                    {
-                                        field -> search.configure(
-                                            MarkdownSearchQuery(
-                                                field.text,
-                                                query.regularExpression,
-                                                query.caseSensitive,
-                                                query.wholeWord
-                                            ),
-                                            true
-                                        )
-                                    }
-                                onSubmit = { _ -> search.next() }
+                    button("Replace", { search.show(true) }) {
+                        enabled = !search.isClosed;
+                        size = ButtonSize.Sm;
+                        fonts = options.fonts
+                    }
+                }
+            } else {
+                row {
+                    spacing = 4.0
+                    alignment = CrossAlignment.Center
+                    item(
+                        searchInput(search.queryInput) {
+                            placeholder = "Find in Markdown"
+                            fonts = options.fonts
+                            invalid = when (search.status) {
+                                case MarkdownSearchState.Failed(_, _, _) -> true
+                                else -> false
                             }
-                        ) {
-                            grow = 1.0;
-                            basis = FlexBasis.Fixed(0.0)
+                            focus = FocusOptions(Some(search.queryFocus))
+                            onEdited = { field ->
+                                search
+                                    .configure(
+                                        MarkdownSearchQuery(
+                                            field.text,
+                                            query.regularExpression,
+                                            query.caseSensitive,
+                                            query.wholeWord
+                                        ),
+                                        true
+                                    )
+                            }
+                            onSubmit = { _ -> search.next() }
                         }
-                        label(
-                            when (search.status) {
-                                case MarkdownSearchState.Pending(_, _) -> "Searching…"
-                                case MarkdownSearchState.Ready(val result) ->
+                    ) {
+                        grow = 1.0;
+                        basis = FlexBasis.Fixed(0.0)
+                    }
+                    label(
+                        when (search.status) {
+                            case MarkdownSearchState.Pending(_, _) -> "Searching…"
+                            case MarkdownSearchState.Ready(val result) ->
                                 ((search.currentIndex ?: -1L) + 1L).toString() +
                                     " / " +
                                     result.count.toString()
-                                else -> "0 / 0"
-                            }
-                        ) { fonts = options.fonts }
-                        button(
-                            "Previous",
-                            {
-                                search.next(true);
-                                search.queryFocus.requestFocus()
-                            }
-                        ) {
-                            enabled = (search.current?.count ?: 0L) > 0L;
-                            size = ButtonSize.Sm;
-                            fonts = options.fonts
+                            else -> "0 / 0"
                         }
-                        button(
-                            "Next",
-                            {
-                                search.next();
-                                search.queryFocus.requestFocus()
-                            }
-                        ) {
-                            enabled = (search.current?.count ?: 0L) > 0L;
-                            size = ButtonSize.Sm;
-                            fonts = options.fonts
+                    ) { fonts = options.fonts }
+                    button(
+                        "Previous",
+                        {
+                            search.next(true);
+                            search.queryFocus.requestFocus()
                         }
-                        button("Close", { search.hide() }) {
-                            size = ButtonSize.Sm;
-                            fonts = options.fonts
-                        }
+                    ) {
+                        enabled = (search.current?.count ?: 0L) > 0L;
+                        size = ButtonSize.Sm;
+                        fonts = options.fonts
                     }
-                    row {
-                        spacing = 4.0
-                        item(
-                            owner.option(
+                    button(
+                        "Next",
+                        {
+                            search.next();
+                            search.queryFocus.requestFocus()
+                        }
+                    ) {
+                        enabled = (search.current?.count ?: 0L) > 0L;
+                        size = ButtonSize.Sm;
+                        fonts = options.fonts
+                    }
+                    if (search.replacementVisible)
+                        label("源码") { fonts = options.fonts }
+                    else
+                        button(
+                            if (search.scope == MarkdownSearchScope.Visible) "正文" else "源码",
+                            {
+                                search
+                                    .setScope(
+                                        if (search.scope == MarkdownSearchScope.Visible)
+                                            MarkdownSearchScope.Source
+                                        else
+                                            MarkdownSearchScope.Visible
+                                    )
+                                search.queryFocus.requestFocus()
+                            }
+                        ) {
+                            size = ButtonSize.Sm;
+                            fonts = options.fonts
+                        }
+                    button("Close", { search.hide() }) {
+                        size = ButtonSize.Sm;
+                        fonts = options.fonts
+                    }
+                }
+                row {
+                    spacing = 4.0
+                    item(
+                        owner
+                            .option(
                                 "Aa",
                                 query.caseSensitive,
                                 MarkdownSearchQuery(
@@ -172,9 +188,10 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
                                     query.wholeWord
                                 )
                             )
-                        )
-                        item(
-                            owner.option(
+                    )
+                    item(
+                        owner
+                            .option(
                                 "Word",
                                 query.wholeWord,
                                 MarkdownSearchQuery(
@@ -184,9 +201,10 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
                                     !query.wholeWord
                                 )
                             )
-                        )
-                        item(
-                            owner.option(
+                    )
+                    item(
+                        owner
+                            .option(
                                 "Regex",
                                 query.regularExpression,
                                 MarkdownSearchQuery(
@@ -196,56 +214,54 @@ private class MdSearchBar(val props: Props<MdSearchBarProps>, scope: ComponentSc
                                     query.wholeWord
                                 )
                             )
-                        )
-                        if (!search.replacementVisible)
-                            button("Replace…", { search.show(true) }) {
-                                size = ButtonSize.Sm;
-                                fonts = options.fonts
-                            }
-                    }
-                    if (search.replacementVisible)
-                        row {
-                            spacing = 4.0
-                            item(
-                                searchInput(search.replacementInput) {
-                                    placeholder =
-                                        if (query.regularExpression)
-                                            "Replace with ($1, ${name}, $$)"
-                                        else
-                                            "Replace with literal text"
-                                    fonts = options.fonts
-                                    onSubmit = { _ -> owner.replace(false) }
-                                }
-                            ) {
-                                grow = 1.0;
-                                basis = FlexBasis.Fixed(0.0)
-                            }
-                            button("Replace", { owner.replace(false) }) {
-                                enabled = search.canReplace && search.currentIndex != None;
-                                size = ButtonSize.Sm;
-                                fonts = options.fonts
-                            }
-                            button("Replace all", { owner.replace(true) }) {
-                                enabled = search.canReplace;
-                                size = ButtonSize.Sm;
-                                fonts = options.fonts
-                            }
+                    )
+                    if (!search.replacementVisible)
+                        button("Replace…", { search.show(true) }) {
+                            size = ButtonSize.Sm;
+                            fonts = options.fonts
                         }
-                    if (error != "")
-                        label(error) { fonts = options.fonts }
                 }
+                if (search.replacementVisible)
+                    row {
+                        spacing = 4.0
+                        item(
+                            searchInput(search.replacementInput) {
+                                placeholder = if (query.regularExpression)
+                                    "Replace with ($1, ${name}, $$)"
+                                else
+                                    "Replace with literal text"
+                                fonts = options.fonts
+                                onSubmit = { _ -> owner.replace(false) }
+                            }
+                        ) {
+                            grow = 1.0;
+                            basis = FlexBasis.Fixed(0.0)
+                        }
+                        button("Replace", { owner.replace(false) }) {
+                            enabled = search.canReplace && search.currentIndex != None;
+                            size = ButtonSize.Sm;
+                            fonts = options.fonts
+                        }
+                        button("Replace all", { owner.replace(true) }) {
+                            enabled = search.canReplace;
+                            size = ButtonSize.Sm;
+                            fonts = options.fonts
+                        }
+                    }
+                if (error != "") label(error) { fonts = options.fonts }
             }
+        }
         return element(options, { props, scope -> MdSearchBarShell(props, scope) }, [content])
     }
 }
 
-private class MdSearchBarShell(val props: Props<MdSearchBarProps>, scope: ComponentScope): Element<
-    Unit
->(scope) {
+private class MdSearchBarShell(val props: Props<MdSearchBarProps>, scope: ComponentScope) :
+    Element<Unit>(scope) {
     private val shortcuts = scope.resource { ShortcutScope(scope.input) }
     public override fun onMount() {
-        scope.input.captureHandler =
-            { context, event -> mdSearchFieldKey(props.value.controller, context, event) }
+        scope.input.captureHandler = { context, event ->
+            mdSearchFieldKey(props.value.controller, context, event)
+        }
         update()
     }
     public override fun update(): UiInvalidation {
@@ -261,9 +277,10 @@ private class MdSearchBarShell(val props: Props<MdSearchBarProps>, scope: Compon
     }
     public override fun scene(context: SceneContext, layout: Unit) {
         context.children()
-        context.onFrameComplete {
-            completion -> if (scope.isMounted && completion.submission != FrameSubmission.Discarded)
-                props.value.controller.requestFieldFocus()
-        }
+        context
+            .onFrameComplete { completion ->
+                if (scope.isMounted && completion.submission != FrameSubmission.Discarded)
+                    props.value.controller.requestFieldFocus()
+            }
     }
 }

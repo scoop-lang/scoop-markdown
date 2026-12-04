@@ -15,6 +15,18 @@ when = { os = "darwin" }
 path = "tests"
 when = { os = "darwin" }
 
+[[native.sources]]
+path = "platform/open_web.m"
+when = { os = "darwin" }
+
+[[native.sources]]
+path = "native/attachments.m"
+when = { os = "darwin" }
+
+[[native.sources]]
+path = "native/writing.m"
+when = { os = "darwin" }
+
 [test-dependencies]
 "scoop:scoop.graphics" = "0.1.0"
 "scoop:scoop.graphics.text" = "0.1.0"
@@ -29,7 +41,7 @@ when = { os = "darwin" }
 "scoop:scoop.ui" = "0.1.0"
 "scoop:scoop.ui.component" = "0.1.0"
 "scoop:scoop.ui.style" = "0.1.0"
-"scoop:scoop.ui.style.shadcn" = "0.1.0"
+"scoop:scoop.ui.style.macos" = "0.1.0"
 "scoop:scoop.window" = "0.1.0"
 "scoop:scoop.surface" = "0.1.0"
 "scoop:scoop.url" = "0.1.0"

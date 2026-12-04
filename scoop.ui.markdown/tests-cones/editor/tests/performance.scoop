@@ -8,6 +8,7 @@ import scoop.markdown.*
 import scoop.platform.io.*
 import scoop.platform.time.MonotonicTimeSource
 import scoop.test.*
+import scoop.text.contains
 import scoop.tests.surface.*
 import scoop.tests.textfonts.*
 import scoop.time.*
@@ -23,17 +24,15 @@ private class MarkdownPerformanceWindowTests {
     fun nativeEditingAndPresentationReportRepositoryAndLargeBlockCosts() {
         val cases = markdownPerformanceCases()
         val app = Application()
-        val workers =
-            multiThreadExecutor {
-                workers = 1;
-                blocking { threads = 1 }
-            }
+        val workers = multiThreadExecutor {
+            workers = 1;
+            blocking { threads = 1 }
+        }
         val probe = MarkdownPerfProbe(cases, workers, app.proxy())
         try {
             context(ThemeSource(shadcnTheme())) {
-                UiHost { host, active, event -> probe.event(host, active, event) }.use {
-                    host -> app.run(host)
-                }
+                UiHost { host, active, event -> probe.event(host, active, event) }
+                    .use { host -> app.run(host) }
             }
             assertTrue(probe.finished)
         } catch (failure: Throwable) {
@@ -54,8 +53,10 @@ private class MarkdownPerformanceWindowTests {
     }
 }
 
-internal fun markdownPerfMilliseconds(value: Duration): Double =
-    value.floorSeconds.toDouble() * 1000.0 + value.nanosecondsOfSecond.toDouble() / 1000000.0
+internal fun markdownPerfMilliseconds(value: Duration): Double = value.floorSeconds.toDouble() *
+    1000.0 +
+    value.nanosecondsOfSecond.toDouble() /
+    1000000.0
 
 internal fun markdownPerfLog(value: String) {
     standardOutput.writeLine(value)
@@ -65,17 +66,17 @@ internal class MarkdownPerfProbe(
     private val cases: Array<MarkdownPerfCase>,
     workers: CoroutineExecutor,
     proxy: ApplicationProxy
-): Closeable {
+) : Closeable {
     val editor = MarkdownEditorState(MarkdownDocument.fromText(""))
     val parser = MarkdownParseController(editor, workers, proxy)
     val view = MarkdownEditorViewState(editor, MarkdownEditorMode.Source)
+    val search = MarkdownSearchController(view, workers, proxy)
     val fonts = FontCollection()
-    private val text =
-        textStyle {
-            families = ["Perf Latin", "Perf CJK"];
-            fontSize = 16.0;
-            lineHeight = Some(1.5)
-        }
+    private val text = textStyle {
+        families = ["Perf Latin", "Perf CJK"];
+        fontSize = 16.0;
+        lineHeight = Some(1.5)
+    }
     val sourceStyle = MarkdownSourceStyle(text)
     val richStyle = MarkdownPreviewStyle(text)
     val ticket = state(0)
@@ -120,8 +121,8 @@ internal class MarkdownPerfProbe(
     fun event(host: UiHost, active: ActiveApplication, event: ApplicationEvent) {
         when (event) {
             case Resumed -> {
-                val native =
-                    active.createWindow(
+                val native = active
+                    .createWindow(
                         windowAttributes {
                             title = "Scoop Markdown performance verification"
                             size = LogicalSize(1200.0, 800.0)
@@ -132,53 +133,57 @@ internal class MarkdownPerfProbe(
                 native.setWindowLevel(WindowLevel.AlwaysOnTop)
                 native.requestFocus()
                 host.attach(native, { owner -> MarkdownPerfRoot(this, owner) })
-                native.createDeadline {
-                    fail(
-                        Some(
-                            "Markdown performance timeout: phase=" +
-                                phase.toString() +
-                                ", ticket=" +
-                                ticket.value.toString() +
-                                ", accepted=" +
-                                accepted.toString() +
-                                ", width=" +
-                                observedWidth.toString() +
-                                ", focused=" +
-                                native.isFocused.toString() +
-                                ", input=" +
-                                inputReady.toString() +
-                                ", structured=" +
-                                structureRevision.toString() +
-                                ", revision=" +
-                                editor.snapshot.revision.toString()
+                native
+                    .createDeadline {
+                        fail(
+                            Some(
+                                "Markdown performance timeout: phase=" +
+                                    phase.toString() +
+                                    ", ticket=" +
+                                    ticket.value.toString() +
+                                    ", accepted=" +
+                                    accepted.toString() +
+                                    ", width=" +
+                                    observedWidth.toString() +
+                                    ", focused=" +
+                                    native.isFocused.toString() +
+                                    ", input=" +
+                                    inputReady.toString() +
+                                    ", structured=" +
+                                    structureRevision.toString() +
+                                    ", revision=" +
+                                    editor.snapshot.revision.toString()
+                            )
                         )
+                    }
+                    .schedule(
+                        MonotonicTimeSource.now() +
+                            Duration
+                                .seconds(
+                                    if (cases.size == 1L) 60L else 300L
+                                )
                     )
-                }.schedule(
-                    MonotonicTimeSource.now() +
-                        Duration.seconds(
-                            if (cases.size == 1L)
-                                60L
-                            else
-                                300L
-                        )
-                )
             }
-            case Window(_, WindowEvent.TextInput(val input)) -> when (input) {
-                case Enabled(_) -> inputReady = true
-                case Disabled(_) -> inputReady = false
-                else -> Unit
-            }
+
+            case Window(_, WindowEvent.TextInput(val input)) ->
+                when (input) {
+                    case Enabled(_) -> inputReady = true
+                    case Disabled(_) -> inputReady = false
+                    else -> Unit
+                }
+
             case AboutToWait -> {
                 if (!waiting && ready()) {
                     waiting = true
-                    active.proxy().post {
-                        owner ->
-                        waiting = false
-                        if (ready())
-                            advance(owner)
-                    }
+                    active
+                        .proxy()
+                        .post { owner ->
+                            waiting = false
+                            if (ready()) advance(owner)
+                        }
                 }
             }
+
             else -> Unit
         }
     }
@@ -191,17 +196,16 @@ internal class MarkdownPerfProbe(
         work: Double
     ) {
         observedWidth = measuredWidth
-        if (
-            current !=
-                ticket.value ||
-                revision !=
-                editor.snapshot.revision ||
-                measuredWidth <
-                width -
-                0.5 ||
-                measuredWidth >
-                width +
-                0.5
+        if (current !=
+            ticket.value ||
+            revision !=
+            editor.snapshot.revision ||
+            measuredWidth <
+            width -
+            0.5 ||
+            measuredWidth >
+            width +
+            0.5
         )
             return
         val now = MonotonicTimeSource.now()
@@ -217,31 +221,27 @@ internal class MarkdownPerfProbe(
     }
 
     private fun ready(): Boolean {
+        if (phase == 6)
+            return when (search.status) {
+                case MarkdownSearchState.Ready(_) -> true
+                case MarkdownSearchState.Failed(_, _, val failure) -> throw failure
+                else -> false
+            }
         val native = window ?: return false
         val frame = frames!!.snapshot()
-        if (
-            !native.isFocused ||
-                native.isOccluded ||
-                !inputReady ||
-                frame.required ||
-                frame.presentations <=
-                presentations ||
-                accepted !=
-                ticket.value
+        if (!native.isFocused ||
+            native.isOccluded ||
+            !inputReady ||
+            frame.required ||
+            frame.presentations <=
+            presentations ||
+            accepted !=
+            ticket.value
         )
             return false
-        val pane =
-            if (caseIndex < 0L)
-                MarkdownEditorPane.Source
-            else
-                cases[caseIndex].pane
-        if (
-            !(
-                if (pane == MarkdownEditorPane.Source)
-                    view.sourceFocus
-                else
-                    view.richFocus
-            ).isFocusActive
+        val pane = if (caseIndex < 0L) MarkdownEditorPane.Source else cases[caseIndex].pane
+        if (!(if (pane == MarkdownEditorPane.Source) view.sourceFocus else view.richFocus)
+            .isFocusActive
         )
             return false
         if (phase == 1 && pane == MarkdownEditorPane.Rich || phase == 3)
@@ -261,6 +261,7 @@ internal class MarkdownPerfProbe(
     private fun advance(active: ActiveApplication) {
         when (phase) {
             case 0 -> beginCase()
+
             case 1 -> {
                 firstViewport = markdownPerfMilliseconds(MonotonicTimeSource.now() - started)
                 markdownPerfLog(
@@ -269,6 +270,7 @@ internal class MarkdownPerfProbe(
                 phase = 2
                 typeNext()
             }
+
             case 2 -> {
                 assertEquals(expectedBytes, editor.snapshot.byteLength)
                 assertEquals(MarkdownPosition(expectedCursor), editor.selection.cursor)
@@ -283,6 +285,7 @@ internal class MarkdownPerfProbe(
                     scope!!.requestFrame()
                 }
             }
+
             case 3 -> {
                 convergence = markdownPerfMilliseconds(structureAt - lastInput)
                 markdownPerfLog(
@@ -291,6 +294,7 @@ internal class MarkdownPerfProbe(
                 phase = 4
                 scrollNext()
             }
+
             case 4 -> {
                 scrollLatency.add(markdownPerfMilliseconds(acceptedAt - started))
                 scrollWork.add(acceptedWork)
@@ -301,21 +305,54 @@ internal class MarkdownPerfProbe(
                     resizeNext()
                 }
             }
+
             case 5 -> {
                 resizeLatency.add(markdownPerfMilliseconds(acceptedAt - started))
                 if (resized < 6)
                     resizeNext()
                 else {
                     report()
-                    if (caseIndex + 1L == cases.size) {
-                        finished = true
-                        active.requestExit()
+                    val name = cases[caseIndex].name
+                    if (name == "mixed-1-rich" || name == "mixed-5-rich") {
+                        phase = 6
+                        started = MonotonicTimeSource.now()
+                        search.setScope(MarkdownSearchScope.Visible)
+                        search.configure(MarkdownSearchQuery("with emphasis and a link"))
+                        markdownPerfLog(
+                            "PERF_FIND_REQUEST," +
+                                name +
+                                ",ms=" +
+                                markdownPerfMilliseconds(MonotonicTimeSource.now() - started)
+                                    .toString()
+                        )
                     } else
-                        beginCase()
+                        finishCase(active)
                 }
             }
+
+            case 6 -> {
+                val result = search.current!!
+                assertEquals(1L, result.count)
+                assertTrue(editor.snapshot.read(result[0L]).contains("**emphasis**"))
+                markdownPerfLog(
+                    "PERF_FIND_READY," +
+                        cases[caseIndex].name +
+                        ",ms=" +
+                        markdownPerfMilliseconds(MonotonicTimeSource.now() - started).toString()
+                )
+                finishCase(active)
+            }
+
             else -> fail(Some("Invalid Markdown performance phase"))
         }
+    }
+
+    private fun finishCase(active: ActiveApplication) {
+        if (caseIndex + 1L == cases.size) {
+            finished = true
+            active.requestExit()
+        } else
+            beginCase()
     }
 
     private fun beginCase() {
@@ -362,11 +399,10 @@ internal class MarkdownPerfProbe(
     }
 
     private fun scrollNext() {
-        val scroll =
-            if (cases[caseIndex].pane == MarkdownEditorPane.Source)
-                view.sourceScroll
-            else
-                view.richScroll
+        val scroll = if (cases[caseIndex].pane == MarkdownEditorPane.Source)
+            view.sourceScroll
+        else
+            view.richScroll
         issue {
             scroll.scrollTo(Point(0.0, scroll.offset.y + 120.0))
             scrolled += 1
@@ -374,11 +410,7 @@ internal class MarkdownPerfProbe(
     }
 
     private fun resizeNext() {
-        width =
-            if (resized % 2 == 0)
-                900.0
-            else
-                1200.0
+        width = if (resized % 2 == 0) 900.0 else 1200.0
         issue {
             window!!.requestSize(LogicalSize(width, 800.0))
             resized += 1
@@ -394,8 +426,7 @@ internal class MarkdownPerfProbe(
         val value = cases[caseIndex]
         var slow = 0L
         for (latency in scrollLatency)
-            if (latency > 1000.0 / 60.0)
-                slow += 1L
+            if (latency > 1000.0 / 60.0) slow += 1L
         markdownPerfLog(
             "PERF_RESULT," +
                 value.name +
@@ -431,6 +462,7 @@ internal class MarkdownPerfProbe(
     }
 
     public override fun close() {
+        search.close();
         frames?.close();
         parser.close();
         editor.close();

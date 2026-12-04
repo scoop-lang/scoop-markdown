@@ -1,5 +1,11 @@
 # Markdown API 导航
 
+使用 `MarkdownSearchController.setScope` 切换正文或源码查找。自定义 presenter 可返回 `MarkdownInlinePresentation.StyledText`，带来源映射的文字会参与选择、复制和正文搜索。
+
+链接回调接收 `MarkdownLinkRequest(destination, sourceUri)`。通过 `MarkdownInteractionOptions.importImages` 保存拖入文件或剪贴板 PNG，并返回 `MarkdownImportedImage` 的替代文字与 URI。
+
+桌面文稿保存时会比对最近打开或保存的磁盘版本，并定期为每份已修改文稿写恢复草稿。嵌入富文本编辑器时，设置 `MarkdownPreviewOptions(typingShortcuts = true)` 可启用直接键入的块和行内标记。
+
 桌面应用 `markdown-editor` 可不带文件参数启动；新建、系统打开／保存面板、最近文件、多个文档窗口及未保存确认由应用管理，使用方式见[编辑器说明](../markdown-editor/README.md)。
 
 此导航随库源码维护；完整用法见 [scoop.markdown](../scoop.markdown/README.md) 与 [scoop.ui.markdown](../scoop.ui.markdown/README.md)。
@@ -19,3 +25,7 @@
 | Markdown 原生交互 | `MarkdownSourceOptions.interaction`／`MarkdownPreviewOptions.interaction` 接收 `MarkdownInteractionOptions`，配置原生上下文菜单、拖入／拖出、Touch／Pen、触摸滚动、回弹、系统滚动条和 SemanticProperties。`contextMenuItems` 可提供 `() -> NativeMenuContent`，在定位选区后追加菜单项及嵌套子菜单。`MarkdownEditorOptions.source`／`rich` 透传各自配置。Source／Preview／Rich Host 的 `showContextMenu()` 用当前聚焦文本面打开原生菜单。拖出文字使用可见选区的原生预览，保留对应源码、富文本字形和抓取点。`interaction.drag.preview` 可以根据导出文字替换图像。只读面保留复制／拖出／选择和滚动；可写面的拖入和无障碍修改复用共享历史；同文档移动合并为一次撤销。显示文本的 UTF-8 位置映射到源码，滚动条复用唯一 ScrollViewport 并独立发布无障碍范围。API 示例与行为边界见 [UI README](../scoop.ui.markdown/README.md)，实际操作见[交互验证](INTERACTIONS.md) |
 | Markdown 自动换行 | `MarkdownSourceOptions.wrap` 控制源码长行；`MarkdownPreviewOptions.wrapProse` 控制段落、标题、列表与引用文字的折行，默认开启，关闭后使用自然宽度并保留段落与硬换行。`wrapLongLines` 控制代码、原始块与宽表格的视口内折行，默认关闭。两个预览选项同时开启时无横向滚动范围。组合编辑器的自动换行开关同时更新源码的 `wrap` 与富文本的这两个选项，不改变源码、选区或撤销历史 |
 | Markdown 源码编辑辅助 | `MarkdownParsedDocument.sourceSyntax` 提供后台派生的 MarkdownSourceHighlights，parsed／snapshot／spans／intersect 使用原始 UTF-8 坐标；独立 Source View／Host.update 可传 syntax，三模式源码栏自动接入，原位代码源码复用当前 sourceHighlights。MarkdownSourceStyle.syntaxTheme 与 codeTheme 分别设置 Markdown／代码颜色。MarkdownSourceOptions.lineNumbers 开启物理行号；autoIndent／autoPairs／autoFences 默认开启，提供缩进、括号配对／包裹／跳过／成对退格与已识别空围栏补全。源码改动及选区一次发布、统一撤销；转义、IME、粘贴、多项批次、显式 Range 和底层 MarkdownSourceInput.apply 保持原样输入。辅助不等待或触发全文解析，旧语法不用于围栏补全或新正文颜色 |
+
+独立导出使用 `parsed.writeHtmlTo(writer, MarkdownHtmlOptions(...))` 或 `parsed.toHtml()`。格式化用 `parsed.format(MarkdownWriteOptions(...))` 准备变更，调用 `change.applyTo(document)` 才发布。桌面应用在文件菜单导出独立 HTML 页面，在编辑菜单格式化当前文稿。
+
+桌面标题栏使用 `scoop.ui.component.commandBar` 放置打开、查找和保存。底部模式控件切换所见即所得、源码和双栏；「显示」菜单控制大纲和格式工具。

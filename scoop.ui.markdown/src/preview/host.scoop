@@ -27,7 +27,7 @@ public class MarkdownPreviewHost public constructor(
     initialImages: MarkdownImageController? = None,
     initialDocumentUri: String = "",
     initialScroll: ScrollState? = None
-): Closeable {
+) : Closeable {
     internal var controller = initialController
     internal val editor: MarkdownEditorState get() = controller.editor
     internal var style = initialStyle
@@ -63,16 +63,13 @@ public class MarkdownPreviewHost public constructor(
     internal var drag: MdPreviewDrag? = None
     internal var pressed: MarkdownPreviewHit? = None
     internal var moved = false
-    internal var openLink: (String) -> Unit = { _ -> Unit }
+    internal var openLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit }
     internal var openSource: (MarkdownRange) -> Unit = { _ -> Unit }
     private var subscription = editor.document.observe { change -> sourceChanged(change) }
     public val scroll = initialScroll ?: ScrollState()
     internal val viewport = scope.scrollViewport(scroll)
-    public val area =
-        scope.createArea(focusable = true) {
-            context,
-            event -> mdPreviewEvent(this, context, event)
-        }
+    public val area = scope
+        .createArea(focusable = true) { context, event -> mdPreviewEvent(this, context, event) }
     public val focus = scope.focusTarget(area, FocusOptions(visibility = FocusVisibility.Always))
     private val textCursor = MdTextCursor(scope, area)
     internal val interactions = MdTextInteractions(MdPreviewTarget(this))
@@ -87,10 +84,11 @@ public class MarkdownPreviewHost public constructor(
     }
 
     public val isClosed: Boolean get() = closed
-    public val measurement: MarkdownPreviewMeasurement? get() {
-        checkOpen();
-        return accepted
-    }
+    public val measurement: MarkdownPreviewMeasurement?
+        get() {
+            checkOpen();
+            return accepted
+        }
 
     internal fun checkOpen() {
         if (closed || !scope.isMounted)
@@ -108,8 +106,8 @@ public class MarkdownPreviewHost public constructor(
                 case None -> Unit
             }
         when (anchor) {
-            case Some(val value) -> anchor =
-                Some(
+            case Some(val value) ->
+                anchor = Some(
                     MdPreviewAnchor(
                         change.map(value.source),
                         value.key,
@@ -125,8 +123,7 @@ public class MarkdownPreviewHost public constructor(
             case Some(val value) -> revealTarget = Some(change.map(MarkdownAnchor(value)).position)
             case None -> Unit
         }
-        if (!closed && scope.isMounted)
-            scope.requestLayout()
+        if (!closed && scope.isMounted) scope.requestLayout()
     }
 
     public fun update(
@@ -135,7 +132,7 @@ public class MarkdownPreviewHost public constructor(
         options: MarkdownPreviewOptions = MarkdownPreviewOptions(),
         focus: FocusOptions = FocusOptions(visibility = FocusVisibility.Always),
         fonts: FontCollection? = None,
-        onOpenLink: (String) -> Unit = { _ -> Unit },
+        onOpenLink: (MarkdownLinkRequest) -> Unit = { _ -> Unit },
         onSource: (MarkdownRange) -> Unit = { _ -> Unit },
         images: MarkdownImageController? = None,
         documentUri: String = "",
@@ -146,34 +143,32 @@ public class MarkdownPreviewHost public constructor(
         controller.editor.checkEdit()
         options.check()
         when (folding) {
-            case Some(val value) -> if (value.parser !== controller)
-                throw IllegalArgumentException(
-                    Some("Markdown preview folding belongs to another parser")
-                )
+            case Some(val value) ->
+                if (value.parser !== controller)
+                    throw IllegalArgumentException(
+                        Some("Markdown preview folding belongs to another parser")
+                    )
             case None -> Unit
         }
         val rebound = controller !== this.controller
-        val sameImages =
-            when ((imageController, images)) {
-                case(Some(val old), Some(val next)) -> old === next
-                case(None, None) -> true
-                else -> false
-            }
-        val sameFonts =
-            when ((suppliedFonts, fonts)) {
-                case(Some(val a), Some(val b)) -> a === b
-                case(None, None) -> true
-                else -> false
-            }
-        if (
-            rebound ||
-                style !==
-                this.style ||
-                !options.sameLayout(this.options) ||
-                !sameFonts ||
-                !sameImages ||
-                this.documentUri !=
-                documentUri
+        val sameImages = when ((imageController, images)) {
+            case(Some(val old), Some(val next)) -> old === next
+            case(None, None) -> true
+            else -> false
+        }
+        val sameFonts = when ((suppliedFonts, fonts)) {
+            case(Some(val a), Some(val b)) -> a === b
+            case(None, None) -> true
+            else -> false
+        }
+        if (rebound ||
+            style !==
+            this.style ||
+            !options.sameLayout(this.options) ||
+            !sameFonts ||
+            !sameImages ||
+            this.documentUri !=
+            documentUri
         ) {
             for (entry in caches)
                 entry.value.close()
@@ -212,11 +207,8 @@ public class MarkdownPreviewHost public constructor(
 
     private fun observeImages() {
         when (imageLease) {
-            case Some(val lease) -> lease.onChanged =
-                Some {
-                    if (!closed && scope.isMounted)
-                        scope.requestLayout()
-                }
+            case Some(val lease) ->
+                lease.onChanged = Some { if (!closed && scope.isMounted) scope.requestLayout() }
             case None -> Unit
         }
     }
@@ -232,13 +224,12 @@ public class MarkdownPreviewHost public constructor(
 
     internal fun visibleImages(frame: MarkdownPreviewMeasurement, lease: MarkdownImageLease?) {
         val images = imageController ?: return
-        if (images.isClosed)
-            return
+        if (images.isClosed) return
         when ((lease, imageLease)) {
             case(Some(val expected), Some(val current)) -> {
-                if (expected !== current)
-                    return
+                if (expected !== current) return
             }
+
             else -> return
         }
         val requests = ArrayList<MarkdownImageRequest>()
@@ -263,17 +254,17 @@ public class MarkdownPreviewHost public constructor(
         val frame = accepted ?: return None
         val latest = presentation?.base ?: (controller.current ?: return None)
         return when (frame.document) {
-            case Some(val value) -> if (
-                value ===
+            case Some(val value) ->
+                if (value ===
                     latest &&
                     frame.sourceRevision ==
                     Some(editor.snapshot.revision) &&
                     mdSamePresentation(frame.presentation, presentation) &&
                     mdSameFolds(frame.folds, mdActiveFolds(folding))
-            )
-                Some(frame)
-            else
-                None
+                )
+                    Some(frame)
+                else
+                    None
             case None -> None
         }
     }
@@ -303,23 +294,30 @@ public class MarkdownPreviewHost public constructor(
         when (hit.action) {
             case Some(MdDisplayAction.Link(val destination)) -> {
                 when (model.previewNavigation.resolveLink(destination)) {
-                    case Some(val range) -> navigate(
-                        mdFrameOriginalRange(model, frame.presentation, range)
-                    )
-                    case None -> openLink(destination)
+                    case Some(val range) ->
+                        navigate(
+                            mdFrameOriginalRange(model, frame.presentation, range)
+                        )
+                    case None ->
+                        openLink(
+                            MarkdownLinkRequest(destination, mdLinkSource(model, hit, documentUri))
+                        )
                 }
             }
+
             case Some(MdDisplayAction.Navigate(val range)) ->
-            navigate(mdFrameOriginalRange(model, frame.presentation, range))
-            case Some(MdDisplayAction.Source(val range)) -> openSource(
-                when (frame.presentation) {
-                    case Some(val local) -> {
-                        val index = local.rowForKey(hit.blockKey) ?: return
-                        local.cellRange(index, hit.cellIndex, range)
+                navigate(mdFrameOriginalRange(model, frame.presentation, range))
+            case Some(MdDisplayAction.Source(val range)) ->
+                openSource(
+                    when (frame.presentation) {
+                        case Some(val local) -> {
+                            val index = local.rowForKey(hit.blockKey) ?: return
+                            local.cellRange(index, hit.cellIndex, range)
+                        }
+
+                        case None -> mdPreviewOriginalRange(model, range)
                     }
-                    case None -> mdPreviewOriginalRange(model, range)
-                }
-            )
+                )
             case None -> Unit
         }
     }
@@ -328,6 +326,7 @@ public class MarkdownPreviewHost public constructor(
         val mount = editorMount
         when (mount?.props?.navigation ?: None) {
             case Some(val navigation) -> navigation.goTo(position)
+
             case None -> {
                 editor.setSelection(MarkdownSelection(position, position))
                 when (mount) {
@@ -335,6 +334,7 @@ public class MarkdownPreviewHost public constructor(
                         owner.state.requestFocus(owner.state.activePane)
                         mdRevealEditorPosition(owner.state, position)
                     }
+
                     case None -> {
                         area.requestFocus()
                         reveal(position)
@@ -346,8 +346,7 @@ public class MarkdownPreviewHost public constructor(
     public fun execute(command: TextEditCommand): Boolean {
         checkOpen()
         editor.checkEdit()
-        if (!options.enabled || !area.isFocusActive || !area.scope.isInputAllowed)
-            return false
+        if (!options.enabled || !area.isFocusActive || !area.scope.isInputAllowed) return false
         return mdPreviewCommand(this, command)
     }
     public fun showContextMenu(): Boolean {
@@ -356,8 +355,7 @@ public class MarkdownPreviewHost public constructor(
     }
 
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         editor.storage.checkMutation()
         closed = true
         var failure: Throwable? = None

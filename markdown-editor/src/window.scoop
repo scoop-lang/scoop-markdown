@@ -13,6 +13,8 @@ import scoop.ui.markdown.*
 import scoop.ui.style.*
 import scoop.window.*
 import scoop.window.accessibility.SemanticProperties
+import scoop.platform.time.MonotonicTimeSource
+import scoop.time.Duration
 
 internal class EditorWindow(
     internal val documents: EditorApplication,
@@ -20,22 +22,34 @@ internal class EditorWindow(
     workers: CoroutineExecutor,
     renderers: List<MarkdownImageRenderer>,
     scope: ComponentScope
-): Component(scope) {
+) : Component(scope) {
     internal val document = session.document
     internal val editor = document.editor
     internal val files = scope.fileDialogController()
-    internal val confirmation =
-        scope.nativeDialogController<EditorSaveChoice>(DialogTarget.Owner(scope.nativeWindow))
-    internal val parser =
-        scope.resource { MarkdownParseController(editor, workers, scope.application.proxy()) }
-    internal val images =
-        scope.resource { MarkdownImageController(workers, scope.application.proxy(), renderers) }
+    internal val confirmation = scope
+        .nativeDialogController<EditorSaveChoice>(DialogTarget.Owner(scope.nativeWindow))
+    internal val conflictDialog = scope
+        .nativeDialogController<EditorConflictChoice>(DialogTarget.Owner(scope.nativeWindow))
+    internal val fileCommandPending: Boolean
+        get() = files.isPending || confirmation.isPending || conflictDialog.isPending
+    internal val parser = scope
+        .resource {
+            MarkdownParseController(
+                editor,
+                workers,
+                scope.application.proxy(),
+                editorMarkdownOptions()
+            )
+        }
+    internal val images = scope
+        .resource { MarkdownImageController(workers, scope.application.proxy(), renderers) }
     internal val view = MarkdownEditorViewState(editor, MarkdownEditorMode.Wysiwyg)
-    internal val search =
-        scope.resource { MarkdownSearchController(view, workers, scope.application.proxy()) }
+    internal val search = scope
+        .resource { MarkdownSearchController(view, workers, scope.application.proxy()) }
     internal val navigation = scope.resource { MarkdownNavigationController(view, parser) }
     internal val folding = scope.resource { MarkdownFoldingController(view, parser) }
-    internal val outline = state(true)
+    internal val outline = state(false)
+    internal val formatTools = state(false)
     internal val formatOpen = state(false)
     internal val headingOpen = state(false)
     internal val wordWrap = state(true)
@@ -49,8 +63,8 @@ internal class EditorWindow(
     private val nativeFrame = state(WindowFrame.System(WindowContentMode.Standard))
     internal val displayPath: String get() = document.displayPath
     internal val fileName: String get() = document.name
-    internal val formattingVisible: Boolean get() =
-        view.mode ==
+    internal val formattingVisible: Boolean
+        get() = view.mode ==
             MarkdownEditorMode.Wysiwyg ||
             (
                 view.mode ==
@@ -63,68 +77,79 @@ internal class EditorWindow(
         session.root = Some(this)
     }
 
-    private val sourceStyle =
-        MarkdownSourceStyle(
-            text =
-                textStyle {
-                    families = ["SF Mono", "Menlo", "monospace"]
-                    fontSize = 13.0
-                    lineHeight = Some(1.65)
-                    color = editorInk
-                },
-            background = Color(0.992, 0.992, 0.995)
-        )
-    private val richStyle =
-        MarkdownPreviewStyle(
-            text =
-                textStyle {
-                    families = [".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "sans-serif"]
-                    fontSize = 16.0
-                    lineHeight = Some(1.65)
-                    color = editorInk
-                }
-        )
-    private val sourceInteraction =
-        MarkdownInteractionOptions(semantics = SemanticProperties(name = Some("Markdown source")))
-    private val richInteraction =
-        MarkdownInteractionOptions(
-            contextMenuItems = Some { formatContextMenu() },
-            semantics = SemanticProperties(name = Some("Markdown document"))
-        )
-    private val editorOptions: MarkdownEditorOptions get() =
-        MarkdownEditorOptions(
-            source =
-                MarkdownSourceOptions(
-                    wrap = wordWrap.value,
-                    lineNumbers = true,
-                    padding = 24.0,
-                    interaction = sourceInteraction
-                ),
-            rich =
-                MarkdownPreviewOptions(
-                    padding = 34.0,
-                    paragraphSpacing = 12.0,
-                    wrapLongLines = wordWrap.value,
-                    wrapProse = wordWrap.value,
-                    interaction = richInteraction
-                )
+    private val sourceStyle = MarkdownSourceStyle(
+        text = textStyle {
+            families = ["SF Mono", "Menlo", "monospace"]
+            fontSize = 13.0
+            lineHeight = Some(1.65)
+            color = editorInk
+        },
+        background = Color.White
+    )
+    private val richStyle = MarkdownPreviewStyle(
+        text = textStyle {
+            families = [".AppleSystemUIFont", "Helvetica Neue", "PingFang SC", "sans-serif"]
+            fontSize = 17.0
+            lineHeight = Some(1.7)
+            color = editorInk
+        }
+    )
+    private val sourceInteraction = MarkdownInteractionOptions(
+        importImages = Some { value -> importEditorImages(value) },
+        semantics = SemanticProperties(name = Some("Markdown source"))
+    )
+    private val richInteraction = MarkdownInteractionOptions(
+        contextMenuItems = Some { formatContextMenu() },
+        importImages = Some { value -> importEditorImages(value) },
+        semantics = SemanticProperties(name = Some("Markdown document"))
+    )
+    private val editorOptions: MarkdownEditorOptions
+        get() = MarkdownEditorOptions(
+            source = MarkdownSourceOptions(
+                wrap = wordWrap.value,
+                lineNumbers = true,
+                padding = 24.0,
+                interaction = sourceInteraction
+            ),
+            rich = MarkdownPreviewOptions(
+                padding = 34.0,
+                paragraphSpacing = 12.0,
+                wrapLongLines = wordWrap.value,
+                wrapProse = wordWrap.value,
+                typingShortcuts = true,
+                interaction = richInteraction
+            )
         )
 
     public override fun onMount() {
         nativeFrame.value = configureEditorWindow(scope.nativeWindow)
-        scope.resource {
-            ShortcutScope(
-                scope.input,
-                [
-                    shortcutBinding(editorShortcut("n"), { documents.newDocument() }),
-                    shortcutBinding(editorShortcut("o"), { documents.root?.openFile(Some(this)) }),
-                    shortcutBinding(editorShortcut("s"), { save() }),
-                    shortcutBinding(editorShortcut("s", true), { save(true) }),
-                    shortcutBinding(editorShortcut("w"), { documents.requestClose(session) }),
-                    shortcutBinding(editorShortcut("q"), { documents.quit() })
-                ]
-            )
-        }
+        val draftTimer = scope.createDeadline { perform("无法保存恢复草稿") { document.writeDraft() } }
+        scope
+            .resource {
+                editor
+                    .document
+                    .observe { _ ->
+                        if (!draftTimer.isScheduled)
+                            draftTimer.schedule(MonotonicTimeSource.now() + Duration.seconds(2L))
+                    }
+            }
+        scope
+            .resource {
+                ShortcutScope(
+                    scope.input,
+                    [
+                        shortcutBinding(editorShortcut("n"), { documents.newDocument() }),
+                        shortcutBinding(
+                            editorShortcut("o"),
+                            { documents.root?.openFile(Some(this)) }
+                        ),
+                        shortcutBinding(editorShortcut("s"), { save() }),
+                        shortcutBinding(editorShortcut("s", true), { save(true) }),
+                        shortcutBinding(editorShortcut("w"), { documents.requestClose(session) }),
+                        shortcutBinding(editorShortcut("q"), { documents.quit() })
+                    ]
+                )
+            }
         view.requestFocus(view.activePane)
     }
 
@@ -140,8 +165,7 @@ internal class EditorWindow(
     }
 
     private fun restoreDocumentFocus() {
-        if (!search.isVisible)
-            view.requestFocus(view.activePane)
+        if (!search.isVisible) view.requestFocus(view.activePane)
     }
 
     internal fun finishFormatMenu() {
@@ -164,81 +188,124 @@ internal class EditorWindow(
 
     public override fun render(): View {
         val owner = this
-        val document =
-            editorFrame(
-                markdownEditor(
-                    view,
-                    parser,
-                    sourceStyle = Some(sourceStyle),
-                    richStyle = Some(richStyle),
-                    options = editorOptions,
-                    images = Some(images),
-                    documentUri = owner.document.uri,
-                    search = Some(search),
-                    navigation = Some(navigation),
-                    folding = Some(folding),
-                    onChanged = { _ -> owner.message.value = "" },
-                    onOpenLink = { destination -> owner.message.value = destination }
-                )
-            ) { key = ViewKey.Text("editor") }
-        val documentPane =
-            editorFrame(
-                editorColumn {
-                    alignment = CrossAlignment.Stretch
-                    if (owner.search.isVisible)
-                        item(
-                            editorFrame(markdownSearchBar(owner.search)) {
-                                key = ViewKey.Text("search")
-                                padding = Some(Insets(16.0, 10.0, 16.0, 10.0))
-                                style { background(Some(Paint(editorChrome))) }
-                            }
-                        )
-                    item(document) {
-                        grow = 1.0;
-                        basis = FlexBasis.Fixed(0.0)
-                    }
-                }
-            ) { key = ViewKey.Text("document") }
-        val body =
+        val document = editorFrame(
+            markdownEditor(
+                view,
+                parser,
+                sourceStyle = Some(sourceStyle),
+                richStyle = Some(richStyle),
+                options = editorOptions,
+                images = Some(images),
+                documentUri = owner.document.uri,
+                search = Some(search),
+                navigation = Some(navigation),
+                folding = Some(folding),
+                onChanged = { _ -> owner.message.value = "" },
+                onOpenLink = { link -> owner.perform("无法打开链接") { owner.openLink(link) } }
+            )
+        ) { key = ViewKey.Text("editor") }
+        val documentPane = editorFrame(
             editorColumn {
                 alignment = CrossAlignment.Stretch
-                item(editorDivider())
+                when (owner.documents.pendingRecovery) {
+                    case Some(val draft) ->
+                        item(
+                            editorRow {
+                                spacing = 12.0
+                                label("上次编辑的“" + draft.name + "”有恢复草稿。")
+                                button(
+                                    "恢复文稿",
+                                    {
+                                        owner
+                                            .perform("无法恢复文稿") {
+                                                owner.documents.resolveRecovery(true)
+                                            }
+                                    }
+                                )
+                                button(
+                                    "丢弃草稿",
+                                    {
+                                        owner
+                                            .perform("无法移除草稿") {
+                                                owner.documents.resolveRecovery(false)
+                                            }
+                                    }
+                                )
+                            }
+                        )
+                    case None -> Unit
+                }
+                if (owner.search.isVisible)
+                    item(
+                        editorFrame(markdownSearchBar(owner.search)) {
+                            key = ViewKey.Text("search")
+                            padding = Some(Insets(16.0, 10.0, 16.0, 10.0))
+                            style { background(Some(Paint(editorChrome))) }
+                        }
+                    )
+                if (owner.formatTools.value && owner.formattingVisible)
+                    item(
+                        editorFrame(owner.formattingControls()) {
+                            padding = Some(Insets(14.0, 3.0, 14.0, 3.0))
+                        }
+                    )
                 item(
                     editorRow {
+                        justify = MainAlignment.Center
                         alignment = CrossAlignment.Stretch
-                        if (owner.outline.value) {
-                            item(owner.sidebar()) {
-                                basis = FlexBasis.Fixed(214.0);
-                                shrink = 0.0
-                            }
-                            item(
-                                editorFrame(empty()) {
-                                    key = ViewKey.Text("sidebar-rule")
-                                    width = Some(1.0)
-                                    style { background(Some(Paint(editorRule))) }
-                                }
-                            ) { shrink = 0.0 }
-                        }
-                        item(documentPane) {
-                            grow = 1.0;
+                        item(document) {
+                            grow = 1.0
                             basis = FlexBasis.Fixed(0.0)
+                            if (owner.view.mode != MarkdownEditorMode.SideBySide) max = Some(820.0)
                         }
                     }
                 ) {
                     grow = 1.0;
                     basis = FlexBasis.Fixed(0.0)
                 }
-                item(editorDivider())
-                item(owner.statusBar())
-                item(owner.target.view(owner.view, { owner.restoreDocumentFocus() }))
-                item(owner.location.view(owner.navigation, { owner.restoreDocumentFocus() }))
             }
-        val chrome =
-            windowChrome(body) {
-                frame = owner.nativeFrame.value
-                titleBar = Some(owner.toolbar())
-                titleBarHeight = 54.0
+        ) {
+            key = ViewKey.Text("document")
+            style { background(Some(Paint(Color.White))) }
+        }
+        val body = editorColumn {
+            alignment = CrossAlignment.Stretch
+            item(editorDivider())
+            item(
+                editorRow {
+                    alignment = CrossAlignment.Stretch
+                    if (owner.outline.value) {
+                        item(owner.sidebar()) {
+                            basis = FlexBasis.Fixed(200.0);
+                            shrink = 0.0
+                        }
+                        item(
+                            editorFrame(empty()) {
+                                key = ViewKey.Text("sidebar-rule")
+                                width = Some(1.0)
+                                style { background(Some(Paint(editorRule))) }
+                            }
+                        ) { shrink = 0.0 }
+                    }
+                    item(documentPane) {
+                        grow = 1.0;
+                        basis = FlexBasis.Fixed(0.0)
+                    }
+                }
+            ) {
+                grow = 1.0;
+                basis = FlexBasis.Fixed(0.0)
             }
+            item(editorDivider())
+            item(owner.statusBar())
+            item(owner.target.view(owner.view, { owner.restoreDocumentFocus() }))
+            item(owner.location.view(owner.navigation, { owner.restoreDocumentFocus() }))
+        }
+        val chrome = windowChrome(body) {
+            frame = owner.nativeFrame.value
+            titleBar = Some(owner.toolbar())
+            titleBarHeight = 40.0
+        }
         return nativeWindowMenuBar(
             editorFrame(chrome) { style { background(Some(Paint(editorChrome))) } },
             editorApplicationMenu(documents, Some(owner))
@@ -246,19 +313,17 @@ internal class EditorWindow(
     }
 }
 
-internal fun editorModeName(mode: MarkdownEditorMode): String =
-    when (mode) {
-        case Source -> "源码"
-        case Wysiwyg -> "所见即所得"
-        case SideBySide -> "双栏"
-    }
+internal fun editorModeName(mode: MarkdownEditorMode): String = when (mode) {
+    case Source -> "源码"
+    case Wysiwyg -> "所见即所得"
+    case SideBySide -> "双栏"
+}
 
 internal fun editorShortcut(
     key: String,
     shift: Boolean = false,
     alt: Boolean = false
-): ShortcutChord =
-    ShortcutChord(
-        ShortcutKey.Logical(LogicalKey.Character(key)),
-        ShortcutModifiers(primary = true, shift = shift, alt = alt)
-    )
+): ShortcutChord = ShortcutChord(
+    ShortcutKey.Logical(LogicalKey.Character(key)),
+    ShortcutModifiers(primary = true, shift = shift, alt = alt)
+)

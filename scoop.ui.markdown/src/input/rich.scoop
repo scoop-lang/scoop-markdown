@@ -15,17 +15,19 @@ private fun mdCheckRichContent(editor: MarkdownEditorState, content: MarkdownTex
 public class MarkdownRichInput public constructor(
     public val editor: MarkdownEditorState,
     content: MarkdownTextContent
-): Closeable {
+) : Closeable {
     internal val compositionOwner = MdCompositionOwner { cancelForState() }
     private var current = content
-    private var input =
-        TextInputState(content.text.text, mdRichNativeSelection(content, editor.selection))
+    private var input = TextInputState(
+        content.text.text,
+        mdRichNativeSelection(content, editor.selection)
+    )
     private var observedInput = editor.inputRevision
     private var closed = false
-    internal var typingStyles = MdTypingStyles()
+    internal var typingStyles = mdRichCaretStyles(content, editor.selection)
     private var styledSelection = editor.selection
 
-    public constructor(editor: MarkdownEditorState, content: MarkdownInlineContent): this(
+    public constructor(editor: MarkdownEditorState, content: MarkdownInlineContent) : this(
         editor,
         content.editableText()
     ) {}
@@ -36,29 +38,34 @@ public class MarkdownRichInput public constructor(
 
     private fun checkRead() {
         editor.snapshot
-        if (closed)
-            throw IllegalStateException(Some("Markdown rich input fragment is closed"))
+        if (closed) throw IllegalStateException(Some("Markdown rich input fragment is closed"))
     }
 
-    public val content: MarkdownTextContent get() {
-        checkRead();
-        return current
-    }
-    public val sourceRange: MarkdownRange get() {
-        checkRead();
-        return current.sourceRange
-    }
-    public val documentRevision: Long get() {
-        checkRead();
-        return current.snapshot.revision
-    }
-    public val inputState: TextInputState get() {
-        checkRead();
-        return input
-    }
+    public val content: MarkdownTextContent
+        get() {
+            checkRead();
+            return current
+        }
+    public val sourceRange: MarkdownRange
+        get() {
+            checkRead();
+            return current.sourceRange
+        }
+    public val documentRevision: Long
+        get() {
+            checkRead();
+            return current.snapshot.revision
+        }
+    public val inputState: TextInputState
+        get() {
+            checkRead();
+            return input
+        }
 
-    public fun styleState(style: MarkdownInlineStyle): MarkdownStyleState =
-        mdRichInputStyle(this, style)
+    public fun styleState(style: MarkdownInlineStyle): MarkdownStyleState = mdRichInputStyle(
+        this,
+        style
+    )
 
     public fun codeState(): MarkdownStyleState = mdRichInputCode(this)
 
@@ -81,8 +88,7 @@ public class MarkdownRichInput public constructor(
         try {
             editor.apply(edit.change, edit.selection, reversed)
         } finally {
-            if (editor.snapshot === edit.after.snapshot)
-                synchronize(edit.after)
+            if (editor.snapshot === edit.after.snapshot) synchronize(edit.after)
         }
         return true
     }
@@ -110,8 +116,7 @@ public class MarkdownRichInput public constructor(
         try {
             editor.apply(edit.change, edit.selection, reversed)
         } finally {
-            if (editor.snapshot === edit.after.snapshot)
-                synchronize(edit.after)
+            if (editor.snapshot === edit.after.snapshot) synchronize(edit.after)
         }
         return true
     }
@@ -129,10 +134,11 @@ public class MarkdownRichInput public constructor(
 
     private fun checkOwner() {
         when (editor.composition) {
-            case Some(val active) -> if (active.owner !== compositionOwner)
-                throw IllegalStateException(
-                    Some("Another Markdown input fragment owns the composition")
-                )
+            case Some(val active) ->
+                if (active.owner !== compositionOwner)
+                    throw IllegalStateException(
+                        Some("Another Markdown input fragment owns the composition")
+                    )
             case None -> Unit
         }
     }
@@ -140,30 +146,28 @@ public class MarkdownRichInput public constructor(
     /** Returns true when the caller must retire the native connection before using new mappings. */
     public fun synchronize(): Boolean = synchronize(current)
 
-    public fun synchronize(content: MarkdownInlineContent): Boolean =
-        synchronize(content.editableText())
+    public fun synchronize(content: MarkdownInlineContent): Boolean = synchronize(
+        content.editableText()
+    )
 
     public fun synchronize(content: MarkdownTextContent): Boolean {
         checkRead()
         editor.storage.checkMutation()
         checkOwner()
-        if (editor.isComposing)
-            return false
+        if (editor.isComposing) return false
         val next = content
         mdCheckRichContent(editor, next)
         val relocate = next !== current
-        if (!relocate && observedInput == editor.inputRevision)
-            return false
+        if (!relocate && observedInput == editor.inputRevision) return false
         if (input.revision == 9223372036854775807L)
             throw IllegalArgumentException(Some("Markdown input revision overflow"))
-        val updated =
-            TextInputState(
-                next.text.text,
-                mdRichNativeSelection(next, editor.selection),
-                revision = input.revision + 1L
-            )
+        val updated = TextInputState(
+            next.text.text,
+            mdRichNativeSelection(next, editor.selection),
+            revision = input.revision + 1L
+        )
         if (next.snapshot !== current.snapshot || styledSelection != editor.selection)
-            typingStyles = MdTypingStyles()
+            typingStyles = mdRichCaretStyles(next, editor.selection)
         current = next
         input = updated
         observedInput = editor.inputRevision
@@ -189,16 +193,15 @@ public class MarkdownRichInput public constructor(
     }
 
     internal fun command(operations: List<TextInputOperation>, kind: MarkdownEditKind): Boolean {
-        val prepared =
-            prepare(TextInputBatch(Some(input.revision), operations), kind) ?: return false
+        val prepared = prepare(TextInputBatch(Some(input.revision), operations), kind) ?:
+            return false
         return publish(prepared)
     }
 
     internal fun publish(prepared: MdInputPublication): Boolean {
         try {
             return editor.publishInput(prepared)
-        }
-        finally {
+        } finally {
             if (prepared.published) {
                 current = prepared.rich!!.after
                 input = prepared.current
@@ -208,22 +211,20 @@ public class MarkdownRichInput public constructor(
         }
     }
 
-    internal fun cancelForState(): Boolean =
-        apply(
-            TextInputBatch(
-                Some(input.revision),
-                [TextInputOperation.Preedit("", None, TextReplacement.CurrentSelection)]
-            )
+    internal fun cancelForState(): Boolean = apply(
+        TextInputBatch(
+            Some(input.revision),
+            [TextInputOperation.Preedit("", None, TextReplacement.CurrentSelection)]
         )
+    )
 
     public override fun close() {
-        if (closed)
-            return
+        if (closed) return
         if (!editor.isClosed) {
             editor.checkEdit()
             when (editor.composition) {
-                case Some(val active) -> if (active.owner === compositionOwner)
-                    editor.acceptComposition()
+                case Some(val active) ->
+                    if (active.owner === compositionOwner) editor.acceptComposition()
                 case None -> Unit
             }
         }
